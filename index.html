@@ -299,13 +299,18 @@
                             deliveryZones = data.zones;
                         }
                         
-                        localStorage.setItem('madbouly_config', JSON.stringify(storeConfig));
-                        localStorage.setItem('madbouly_products', JSON.stringify(products));
-                        localStorage.setItem('madbouly_zones', JSON.stringify(deliveryZones));
-
                         applyStoreConfig();
                         renderProducts();
                         populateDeliveryZones();
+
+                        try {
+                            localStorage.setItem('madbouly_config', JSON.stringify(storeConfig));
+                            localStorage.setItem('madbouly_products', JSON.stringify(products));
+                            localStorage.setItem('madbouly_zones', JSON.stringify(deliveryZones));
+                        } catch (e) {
+                            console.log('cache full, skipped', e);
+                            try { localStorage.removeItem('madbouly_products'); localStorage.removeItem('madbouly_config'); } catch (e2) {}
+                        }
                     }
                 })
                 .catch(err => {
