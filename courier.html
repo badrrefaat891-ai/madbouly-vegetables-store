@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حساب المندوب - متجر مدبولي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: { primary: '#16a34a', secondary: '#ca8a04' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- الشريط العلوي -->
+    <header id="courierHeader" class="bg-primary text-white shadow-md sticky top-0 z-40">
+        <div class="container mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <i class="fa-solid fa-motorcycle text-xl text-amber-300 flex-shrink-0"></i>
+                <div class="truncate">
+                    <h1 id="headerStoreName" class="font-bold text-base sm:text-lg truncate">متجر مدبولي للخضار والفاكهة</h1>
+                    <p id="courierWelcomeText" class="text-xs text-white/80">بوابة المندوب</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button type="button" onclick="refreshCourierData()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>تحديث</span>
+                </button>
+                <a href="index.html" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-store"></i>
+                    <span>المتجر</span>
+                </a>
+                <button type="button" onclick="logoutCourier()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>خروج</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="container mx-auto px-4 py-6 flex-grow space-y-6">
+
+        <!-- كروت ملخص المندوب -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">العمولة المحددة للأوردر</div>
+                <div id="defaultCommissionVal" class="text-2xl font-black text-primary mt-1">0.00 ج.م</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">أوردرات قيد التوصيل</div>
+                <div id="pendingOrdersCount" class="text-2xl font-black text-amber-600 mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">أوردرات تم توصيلها</div>
+                <div id="deliveredOrdersCount" class="text-2xl font-black text-slate-800 mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">إجمالي العمولات المستحقة</div>
+                <div id="totalCommissionVal" class="text-2xl font-black text-emerald-700 mt-1">0.00 ج.م</div>
+            </div>
+        </div>
+
+        <!-- فلترة الأوردرات -->
+        <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex gap-2 overflow-x-auto">
+            <button type="button" onclick="setOrderFilter('active', this)" class="order-filter-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-primary text-white transition whitespace-nowrap">
+                الأوردرات الحالية
+            </button>
+            <button type="button" onclick="setOrderFilter('delivered', this)" class="order-filter-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                تم التوصيل
+            </button>
+            <button type="button" onclick="setOrderFilter('all', this)" class="order-filter-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                كل أوردراتي
+            </button>
+        </div>
+
+        <!-- قائمة أوردرات المندوب -->
+        <section class="space-y-3">
+            <div id="courierOrdersList" class="space-y-3"></div>
+        </section>
+
+    </main>
+
+    <script>
+        const DEFAULT_SCRIPT_URL = (window.APP_CONFIG && window.APP_CONFIG.scriptUrl)
+            || "https://script.google.com/macros/s/AKfycbzO_nNO_EzwrHRUGJZeo9SdyTtj-fw4GBpfwojXcbNpf4GTq5VjBKlBl3fOfZVNaLhn/exec";
+
+        const safeStorage = {
+            get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+            set(key, val) { try { localStorage.setItem(key, val); } catch (e) {} },
+            remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+        };
+
+        const isFBInApp = /FBAN|FBAV|Instagram|FB_IAB/i.test(navigator.userAgent || '');
+
+        function openExternalSmart(e, url) {
+            if (e) e.preventDefault();
+            if (isFBInApp) {
+                window.location.href = url;
+            } else {
+                const win = window.open(url, '_blank', 'noopener,noreferrer');
+                if (!win) window.location.href = url;
+            }
+        }
+
+        const session = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_session') || 'null'); }
+            catch (e) { return null; }
+        })();
+
+        if (!session || session.role !== 'courier') {
+            window.location.href = 'login.html';
+        }
+
+        let storeConfig = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_config') || '{}'); }
+            catch (e) { return {}; }
+        })();
+
+        let courierInfo = {
+            username: session?.username || '',
+            name: session?.name || session?.username || 'مندوب',
+            commissionValue: Number(session?.commissionValue ?? 0)
+        };
+
+        let courierOrders = [];
+        let currentFilter = 'active';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            applyHeaderTheme();
+            renderSummary();
+            renderOrders();
+            refreshCourierData();
+        });
+
+        function applyHeaderTheme() {
+            if (storeConfig.name) {
+                document.getElementById('headerStoreName').innerText = storeConfig.name;
+            }
+            if (storeConfig.primaryColor) {
+                document.getElementById('courierHeader').style.backgroundColor = storeConfig.primaryColor;
+                document.documentElement.style.setProperty('--primary-color', storeConfig.primaryColor);
+            }
+            document.getElementById('courierWelcomeText').innerText = `مرحباً ${courierInfo.name} (${courierInfo.username})`;
+        }
+
+        function logoutCourier() {
+            safeStorage.remove('madbouly_session');
+            window.location.href = 'login.html';
+        }
+
+        function getScriptUrl() {
+            return (storeConfig.googleSheetUrl && storeConfig.googleSheetUrl.trim()) || DEFAULT_SCRIPT_URL;
+        }
+
+        async function refreshCourierData() {
+            const url = getScriptUrl();
+            if (!url || !courierInfo.username) return;
+
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(
+                    `${url}${sep}action=getCourierData&username=${encodeURIComponent(courierInfo.username)}&t=${Date.now()}`,
+                    { cache: 'no-store' }
+                );
+                const data = await res.json();
+                if (!data || !data.success) return;
+
+                if (data.courier) {
+                    courierInfo = {
+                        ...courierInfo,
+                        name: data.courier.name || courierInfo.name,
+                        commissionValue: Number(data.courier.commissionValue ?? courierInfo.commissionValue)
+                    };
+                }
+                if (Array.isArray(data.orders)) {
+                    courierOrders = data.orders;
+                }
+
+                applyHeaderTheme();
+                renderSummary();
+                renderOrders();
+            } catch (err) {
+                console.log('تعذر تحديث بيانات المندوب:', err);
+            }
+        }
+
+        function renderSummary() {
+            const defaultComm = Number(courierInfo.commissionValue || 0);
+            const activeCount = courierOrders.filter(o => o.status !== 'تم التوصيل' && o.status !== 'ملغي').length;
+            const deliveredOrders = courierOrders.filter(o => o.status === 'تم التوصيل');
+
+            const totalCommission = deliveredOrders.reduce((sum, o) => {
+                const comm = Number(o.courierCommission);
+                return sum + (comm > 0 ? comm : defaultComm);
+            }, 0);
+
+            document.getElementById('defaultCommissionVal').innerText = `${defaultComm.toFixed(2)} ج.م`;
+            document.getElementById('pendingOrdersCount').innerText = activeCount;
+            document.getElementById('deliveredOrdersCount').innerText = deliveredOrders.length;
+            document.getElementById('totalCommissionVal').innerText = `${totalCommission.toFixed(2)} ج.م`;
+        }
+
+        function setOrderFilter(filterName, btnEl) {
+            currentFilter = filterName;
+            document.querySelectorAll('.order-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-primary', 'text-white', 'font-extrabold');
+                btn.classList.add('text-slate-600', 'font-bold');
+            });
+            if (btnEl) {
+                btnEl.classList.remove('text-slate-600', 'font-bold');
+                btnEl.classList.add('bg-primary', 'text-white', 'font-extrabold');
+            }
+            renderOrders();
+        }
+
+        function formatPhoneForWa(phone) {
+            const digits = String(phone || '').replace(/\D/g, '');
+            if (digits.startsWith('01')) return '2' + digits;
+            return digits;
+        }
+
+        function renderOrders() {
+            const list = document.getElementById('courierOrdersList');
+            if (!list) return;
+
+            let filtered = courierOrders;
+            if (currentFilter === 'active') {
+                filtered = courierOrders.filter(o => o.status !== 'تم التوصيل' && o.status !== 'ملغي');
+            } else if (currentFilter === 'delivered') {
+                filtered = courierOrders.filter(o => o.status === 'تم التوصيل');
+            }
+
+            if (!filtered.length) {
+                list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 text-center py-10 text-slate-400 text-xs font-semibold">لا توجد أوردرات في هذا القسم حالياً</div>`;
+                return;
+            }
+
+            const defaultComm = Number(courierInfo.commissionValue || 0);
+
+            list.innerHTML = filtered.map(o => {
+                const comm = Number(o.courierCommission) > 0 ? Number(o.courierCommission) : defaultComm;
+                const waPhone = formatPhoneForWa(o.phone);
+                const isDelivered = o.status === 'تم التوصيل';
+
+                return `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3 text-xs">
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-2.5">
+                            <div>
+                                <span class="font-black text-sm text-slate-800">#${o.orderCode}</span>
+                                <span class="text-slate-500 mr-2">${o.date || ''}</span>
+                            </div>
+                            <span class="px-3 py-1 rounded-full font-bold ${isDelivered ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">
+                                ${o.status || 'جديد'}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
+                            <div><b>العميل:</b> ${o.name || ''}</div>
+                            <div><b>الموبايل:</b> <a href="tel:${o.phone || ''}" class="text-primary font-bold underline">${o.phone || ''}</a></div>
+                            <div class="sm:col-span-2"><b>العنوان:</b> ${o.address || ''} (${o.zone || ''})</div>
+                            ${o.notes ? `<div class="sm:col-span-2 text-amber-700"><b>ملاحظات:</b> ${o.notes}</div>` : ''}
+                        </div>
+
+                        ${o.orderDetails ? `
+                            <pre class="bg-slate-50 p-3 rounded-xl border border-slate-200 whitespace-pre-wrap font-sans text-[11px] text-slate-600 leading-relaxed">${o.orderDetails}</pre>
+                        ` : ''}
+
+                        <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
+                            <div class="space-x-3 space-x-reverse">
+                                <span>المطلوب تحصيله: <b class="text-sm text-slate-900">${Number(o.total || 0).toFixed(2)} ج.م</b></span>
+                                <span>عمولتك: <b class="text-emerald-700">${comm.toFixed(2)} ج.م</b></span>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${waPhone ? `
+                                    <a href="https://wa.me/${waPhone}" onclick="openExternalSmart(event, this.href)" class="bg-green-600 hover:bg-green-700 text-white font-bold px-3 py-2 rounded-xl flex items-center gap-1">
+                                        <i class="fa-brands fa-whatsapp"></i> واتساب العميل
+                                    </a>
+                                ` : ''}
+                                ${!isDelivered ? `
+                                    <button type="button" onclick="markOrderDelivered('${o.orderCode}', ${comm})" class="bg-primary hover:opacity-95 text-white font-extrabold px-4 py-2 rounded-xl shadow">
+                                        <i class="fa-solid fa-check ml-1"></i> تم التوصيل
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function markOrderDelivered(orderCode, commission) {
+            if (!confirm(`تأكيد تسليم الأوردر #${orderCode}؟`)) return;
+
+            const url = getScriptUrl();
+            if (url) {
+                try {
+                    await fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'updateOrder',
+                            orderCode: orderCode,
+                            status: 'تم التوصيل',
+                            courier: courierInfo.username,
+                            courierCommission: Number(commission) || 0
+                        })
+                    });
+                } catch (err) {}
+            }
+
+            const target = courierOrders.find(o => String(o.orderCode) === String(orderCode));
+            if (target) {
+                target.status = 'تم التوصيل';
+                target.courierCommission = Number(commission) || 0;
+            }
+            renderSummary();
+            renderOrders();
+            alert("تم تحديث حالة الأوردر إلى تم التوصيل");
+            setTimeout(refreshCourierData, 1200);
+        }
+    </script>
+</body>
+</html>
