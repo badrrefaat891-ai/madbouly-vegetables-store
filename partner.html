@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حساب الشريك - متجر مدبولي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: { primary: '#16a34a', secondary: '#ca8a04' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- الشريط العلوي -->
+    <header id="partnerHeader" class="bg-primary text-white shadow-md sticky top-0 z-40">
+        <div class="container mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <i class="fa-solid fa-handshake text-xl text-amber-300 flex-shrink-0"></i>
+                <div class="truncate">
+                    <h1 id="headerStoreName" class="font-bold text-base sm:text-lg truncate">متجر مدبولي للخضار والفاكهة</h1>
+                    <p id="partnerWelcomeText" class="text-xs text-white/80">بوابة الشريك</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button type="button" onclick="refreshPartnerData()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>تحديث</span>
+                </button>
+                <a href="index.html" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-store"></i>
+                    <span>المتجر</span>
+                </a>
+                <button type="button" onclick="logoutPartner()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>خروج</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="container mx-auto px-4 py-6 flex-grow space-y-6">
+
+        <!-- كروت الأرباح والنسب -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">نسبة الأرباح المحددة</div>
+                <div id="sharePercentVal" class="text-2xl font-black text-primary mt-1">100%</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">إجمالي المبيعات المحتسبة</div>
+                <div id="totalSalesVal" class="text-2xl font-black text-slate-800 mt-1">0.00 ج.م</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">إجمالي الأرباح المستحقة</div>
+                <div id="totalProfitVal" class="text-2xl font-black text-emerald-700 mt-1">0.00 ج.م</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="text-xs text-slate-500 font-bold">المتاح للسحب حالياً</div>
+                <div id="availableBalanceVal" class="text-2xl font-black text-amber-600 mt-1">0.00 ج.م</div>
+            </div>
+        </div>
+
+        <!-- نموذج طلب سحب الأرباح -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-extrabold text-sm text-primary flex items-center gap-2">
+                <i class="fa-solid fa-money-bill-transfer"></i> إرسال طلب سحب أرباح للأدمن
+            </h2>
+            <form onsubmit="submitWithdrawalRequest(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input type="number" id="withdrawAmount" step="0.01" min="1" required placeholder="المبلغ المطلوب سحبه (ج.م)" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary">
+                <button type="button" onclick="fillMaxWithdraw()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm rounded-xl py-2.5 transition">
+                    تحديد كامل الرصيد المتاح
+                </button>
+                <button type="submit" id="withdrawSubmitBtn" class="bg-primary hover:opacity-95 text-white font-extrabold text-xs sm:text-sm rounded-xl py-2.5 shadow transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>إرسال طلب السحب</span>
+                </button>
+            </form>
+        </section>
+
+        <!-- سجل طلبات السحب الخاصة بالشريك -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+            <h2 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-primary"></i> طلبات السحب وحالة التصفية
+            </h2>
+            <div id="partnerWithdrawalsList" class="space-y-2.5"></div>
+        </section>
+
+        <!-- سجل الأوردرات الخاصة بالشريك -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+            <h2 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-receipt text-primary"></i> الأوردرات الخاصة بحسابك
+            </h2>
+            <div id="partnerOrdersList" class="space-y-2.5"></div>
+        </section>
+
+    </main>
+
+    <script>
+        const DEFAULT_SCRIPT_URL = (window.APP_CONFIG && window.APP_CONFIG.scriptUrl)
+            || "https://script.google.com/macros/s/AKfycbzO_nNO_EzwrHRUGJZeo9SdyTtj-fw4GBpfwojXcbNpf4GTq5VjBKlBl3fOfZVNaLhn/exec";
+
+        const safeStorage = {
+            get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+            set(key, val) { try { localStorage.setItem(key, val); } catch (e) {} },
+            remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+        };
+
+        const session = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_session') || 'null'); }
+            catch (e) { return null; }
+        })();
+
+        if (!session || session.role !== 'partner') {
+            window.location.href = 'login.html';
+        }
+
+        let storeConfig = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_config') || '{}'); }
+            catch (e) { return {}; }
+        })();
+
+        let partnerInfo = {
+            username: session?.username || '',
+            name: session?.name || session?.username || 'شريك',
+            sharePercent: Number(session?.sharePercent ?? 100)
+        };
+
+        let partnerOrders = [];
+        let partnerWithdrawals = [];
+        let availableBalance = 0;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            applyHeaderTheme();
+            renderSummary();
+            renderWithdrawals();
+            renderOrders();
+            refreshPartnerData();
+        });
+
+        function applyHeaderTheme() {
+            if (storeConfig.name) {
+                document.getElementById('headerStoreName').innerText = storeConfig.name;
+            }
+            if (storeConfig.primaryColor) {
+                document.getElementById('partnerHeader').style.backgroundColor = storeConfig.primaryColor;
+                document.documentElement.style.setProperty('--primary-color', storeConfig.primaryColor);
+            }
+            document.getElementById('partnerWelcomeText').innerText = `مرحباً ${partnerInfo.name} (${partnerInfo.username})`;
+        }
+
+        function logoutPartner() {
+            safeStorage.remove('madbouly_session');
+            window.location.href = 'login.html';
+        }
+
+        function getScriptUrl() {
+            return (storeConfig.googleSheetUrl && storeConfig.googleSheetUrl.trim()) || DEFAULT_SCRIPT_URL;
+        }
+
+        async function refreshPartnerData() {
+            const url = getScriptUrl();
+            if (!url || !partnerInfo.username) return;
+
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(
+                    `${url}${sep}action=getPartnerData&username=${encodeURIComponent(partnerInfo.username)}&t=${Date.now()}`,
+                    { cache: 'no-store' }
+                );
+                const data = await res.json();
+                if (!data || !data.success) return;
+
+                if (data.partner) {
+                    partnerInfo = {
+                        ...partnerInfo,
+                        name: data.partner.name || partnerInfo.name,
+                        sharePercent: Number(data.partner.sharePercent ?? partnerInfo.sharePercent)
+                    };
+                }
+                if (Array.isArray(data.orders)) {
+                    partnerOrders = data.orders;
+                }
+                if (Array.isArray(data.withdrawals)) {
+                    partnerWithdrawals = data.withdrawals;
+                }
+
+                applyHeaderTheme();
+                renderSummary();
+                renderWithdrawals();
+                renderOrders();
+            } catch (err) {
+                console.log('تعذر تحديث بيانات الشريك:', err);
+            }
+        }
+
+        function renderSummary() {
+            const sharePct = Number(partnerInfo.sharePercent || 0);
+            const activeOrders = partnerOrders.filter(o => String(o.status || '').trim() !== 'ملغي');
+            const totalSales = activeOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+            const totalProfit = totalSales * (sharePct / 100);
+
+            // خصم المسحوبات المعتمدة أو قيد المراجعة حتى لا يُسحب الرصيد أكثر من مرة
+            const deductedWithdrawals = partnerWithdrawals
+                .filter(w => String(w.status || '').trim() !== 'مرفوض')
+                .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+
+            availableBalance = Math.max(0, totalProfit - deductedWithdrawals);
+
+            document.getElementById('sharePercentVal').innerText = `${sharePct}%`;
+            document.getElementById('totalSalesVal').innerText = `${totalSales.toFixed(2)} ج.م`;
+            document.getElementById('totalProfitVal').innerText = `${totalProfit.toFixed(2)} ج.م`;
+            document.getElementById('availableBalanceVal').innerText = `${availableBalance.toFixed(2)} ج.م`;
+        }
+
+        function fillMaxWithdraw() {
+            document.getElementById('withdrawAmount').value = availableBalance.toFixed(2);
+        }
+
+        async function submitWithdrawalRequest(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('withdrawAmount').value);
+            if (isNaN(amount) || amount <= 0) {
+                alert("برجاء إدخال مبلغ صحيح للسحب");
+                return;
+            }
+            if (amount > availableBalance + 0.001) {
+                alert("المبلغ المطلوب أكبر من الرصيد المتاح للسحب حالياً");
+                return;
+            }
+
+            const btn = document.getElementById('withdrawSubmitBtn');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري الإرسال...</span>`;
+
+            const url = getScriptUrl();
+            if (url) {
+                try {
+                    await fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'requestWithdrawal',
+                            username: partnerInfo.username,
+                            name: partnerInfo.name,
+                            amount: amount
+                        })
+                    });
+                } catch (err) {}
+            }
+
+            partnerWithdrawals.unshift({
+                id: 'WDR-' + Math.floor(1000 + Math.random() * 9000),
+                date: new Date().toLocaleString('ar-EG'),
+                username: partnerInfo.username,
+                name: partnerInfo.name,
+                amount: amount,
+                status: 'قيد المراجعة',
+                adminNote: ''
+            });
+
+            document.getElementById('withdrawAmount').value = '';
+            renderSummary();
+            renderWithdrawals();
+
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>إرسال طلب السحب</span>`;
+            alert("تم إرسال طلب سحب الأرباح بنجاح وسيظهر للأدمن للتصفية");
+            setTimeout(refreshPartnerData, 1200);
+        }
+
+        function renderWithdrawals() {
+            const list = document.getElementById('partnerWithdrawalsList');
+            if (!list) return;
+            if (!partnerWithdrawals.length) {
+                list.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs">لا توجد طلبات سحب حتى الآن</div>`;
+                return;
+            }
+            list.innerHTML = partnerWithdrawals.map(w => `
+                <div class="flex flex-wrap justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs gap-2">
+                    <div>
+                        <b>#${w.id}</b> — المبلغ: <b class="text-primary">${Number(w.amount || 0).toFixed(2)} ج.م</b>
+                        <div class="text-slate-500">${w.date || ''}</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-lg font-bold bg-white border border-slate-200">${w.status || 'قيد المراجعة'}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderOrders() {
+            const list = document.getElementById('partnerOrdersList');
+            if (!list) return;
+            if (!partnerOrders.length) {
+                list.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs">لا توجد أوردرات مسجلة حالياً</div>`;
+                return;
+            }
+            const sharePct = Number(partnerInfo.sharePercent || 0);
+            list.innerHTML = partnerOrders.map(o => {
+                const total = Number(o.total || 0);
+                const shareAmount = o.status === 'ملغي' ? 0 : total * (sharePct / 100);
+                return `
+                    <div class="flex flex-wrap justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs gap-2">
+                        <div>
+                            <b>#${o.orderCode}</b> — ${o.name || ''} (${o.zone || ''})
+                            <div class="text-slate-500">${o.date || ''} • الحالة: <b>${o.status || 'جديد'}</b></div>
+                        </div>
+                        <div class="text-left">
+                            <div>إجمالي الأوردر: <b>${total.toFixed(2)} ج.م</b></div>
+                            <div class="text-emerald-700 font-bold">نصيبك: ${shareAmount.toFixed(2)} ج.م</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
