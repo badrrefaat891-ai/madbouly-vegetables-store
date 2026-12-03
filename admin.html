@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الأدمن - متجر مدبولي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: { primary: '#16a34a', secondary: '#ca8a04' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- الشريط العلوي -->
+    <header id="adminHeader" class="bg-primary text-white shadow-md sticky top-0 z-40">
+        <div class="container mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <i class="fa-solid fa-crown text-xl text-amber-300 flex-shrink-0"></i>
+                <div class="truncate">
+                    <h1 id="headerStoreName" class="font-bold text-base sm:text-lg truncate">لوحة إدارة متجر مدبولي</h1>
+                    <p id="adminWelcomeText" class="text-xs text-white/80">مرحباً بالأدمن</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <a href="index.html" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-store"></i>
+                    <span>المتجر</span>
+                </a>
+                <button type="button" onclick="logoutAdmin()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>خروج</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="container mx-auto px-4 py-6 flex-grow space-y-6">
+
+        <!-- تبويبات الإدارة -->
+        <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex gap-2 overflow-x-auto">
+            <button type="button" data-tab="products" onclick="switchTab('products', this)" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-primary text-white transition whitespace-nowrap">
+                <i class="fa-solid fa-carrot ml-1"></i> المنتجات والمناطق والإعدادات
+            </button>
+            <button type="button" data-tab="orders" onclick="switchTab('orders', this)" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                <i class="fa-solid fa-receipt ml-1"></i> الأوردرات والمناديب
+            </button>
+            <button type="button" data-tab="accounts" onclick="switchTab('accounts', this)" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                <i class="fa-solid fa-users-gear ml-1"></i> الشركاء والمناديب
+            </button>
+            <button type="button" data-tab="withdrawals" onclick="switchTab('withdrawals', this)" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                <i class="fa-solid fa-money-bill-transfer ml-1"></i> طلبات السحب والتصفية
+            </button>
+        </div>
+
+        <!-- 1. تبويب المنتجات والمناطق والإعدادات -->
+        <section id="tab-products" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- البيانات الأساسية -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <h2 class="font-extrabold text-sm text-primary flex items-center gap-2">
+                        <i class="fa-solid fa-sliders"></i> إعدادات المتجر الأساسية
+                    </h2>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600">اسم المتجر:</label>
+                        <input type="text" id="settingStoreName" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm mt-1">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600">رقم واتساب البائع:</label>
+                        <input type="text" id="settingWhatsApp" placeholder="2010xxxxxxxx" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm mt-1">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600">رابط الويب آب (Google Apps Script URL):</label>
+                        <input type="text" id="settingGoogleSheet" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm mt-1">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600">لون الهوية البصرية:</label>
+                        <input type="color" id="settingColor" class="w-full h-10 bg-slate-50 border border-slate-200 rounded-xl p-1 mt-1 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600">شعار المتجر (اختياري):</label>
+                        <input type="file" id="settingLogoFile" accept="image/*" onchange="handleLogoUpload(event)" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs mt-1">
+                    </div>
+                </div>
+
+                <!-- مناطق الشحن -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                    <h2 class="font-extrabold text-sm text-primary flex items-center gap-2">
+                        <i class="fa-solid fa-map-location-dot"></i> مناطق وأسعار الشحن
+                    </h2>
+                    <input type="hidden" id="editingZoneIndex" value="-1">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="newZoneName" placeholder="اسم المنطقة" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm">
+                        <input type="number" id="newZoneFee" placeholder="تكلفة الشحن (ج.م)" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm">
+                    </div>
+                    <button type="button" id="zoneActionBtn" onclick="saveZoneItem()" class="w-full bg-secondary text-white text-xs sm:text-sm font-bold py-2.5 rounded-xl shadow transition">
+                        إضافة منطقة الشحن
+                    </button>
+                    <div id="adminZonesList" class="space-y-2 max-h-48 overflow-y-auto pt-1"></div>
+                </div>
+            </div>
+
+            <!-- إدارة المنتجات -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="font-extrabold text-sm text-primary flex items-center gap-2">
+                    <i class="fa-solid fa-boxes-stacked"></i> إدارة المنتجات
+                </h2>
+                <input type="hidden" id="editingProductIndex" value="-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    <input type="text" id="newProdName" placeholder="اسم المنتج" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm">
+                    <input type="number" id="newProdPrice" step="0.05" placeholder="السعر (ج.م)" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm">
+                    <select id="newProdCategory" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm">
+                        <option value="خضار">خضار</option>
+                        <option value="فاكهة">فاكهة</option>
+                    </select>
+                    <select id="newProdUnit" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm font-bold text-primary">
+                        <option value="كيلو">كيلو</option>
+                        <option value="حزمة">حزمة</option>
+                        <option value="قطعة">قطعة</option>
+                    </select>
+                    <input type="file" id="newProdImageFile" accept="image/*" class="bg-slate-50 border border-slate-200 rounded-xl p-1.5 text-xs">
+                </div>
+                <button type="button" id="productActionBtn" onclick="saveProductItem()" class="w-full bg-secondary text-white text-sm font-bold py-2.5 rounded-xl shadow transition">
+                    إضافة المنتج للقائمة
+                </button>
+                <div id="adminProductsList" class="space-y-2 max-h-72 overflow-y-auto pt-2"></div>
+            </div>
+
+            <button type="button" onclick="saveAndSyncEverything()" class="w-full bg-green-600 hover:bg-green-700 text-white font-extrabold py-4 rounded-2xl shadow-lg text-sm sm:text-base flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
+                <span>حفظ ومزامنة الإعدادات والمناطق والمنتجات</span>
+            </button>
+        </section>
+
+        <!-- 2. تبويب الأوردرات والمناديب -->
+        <section id="tab-orders" class="tab-panel hidden space-y-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <h2 class="font-extrabold text-sm text-primary">الأوردرات وتعيين المناديب والعمولات</h2>
+                    <button type="button" onclick="refreshAdminCloudData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl">
+                        <i class="fa-solid fa-rotate ml-1"></i> تحديث من الشيت
+                    </button>
+                </div>
+                <div id="adminOrdersList" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- 3. تبويب الشركاء والمناديب -->
+        <section id="tab-accounts" class="tab-panel hidden space-y-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="font-extrabold text-sm text-primary">إنشاء وإدارة حسابات الشركاء والمناديب</h2>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <select id="accRole" onchange="toggleRoleCommissionFields()" class="bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold">
+                        <option value="partner">شريك</option>
+                        <option value="courier">مندوب</option>
+                        <option value="admin">أدمن</option>
+                    </select>
+                    <input type="text" id="accUsername" placeholder="اسم المستخدم" class="bg-white border border-slate-200 rounded-xl p-2.5 text-xs">
+                    <input type="password" id="accPassword" placeholder="كلمة المرور" class="bg-white border border-slate-200 rounded-xl p-2.5 text-xs">
+                    <input type="text" id="accName" placeholder="الاسم الظاهر" class="bg-white border border-slate-200 rounded-xl p-2.5 text-xs">
+                    <input type="number" id="accSharePercent" value="100" min="0" max="100" placeholder="نسبة الشريك %" class="bg-white border border-slate-200 rounded-xl p-2.5 text-xs">
+                    <input type="number" id="accCommissionVal" value="0" min="0" step="0.5" placeholder="عمولة المندوب" class="bg-white border border-slate-200 rounded-xl p-2.5 text-xs">
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="addAccountItem()" class="bg-primary text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow">
+                        <i class="fa-solid fa-user-plus ml-1"></i> إضافة الحساب
+                    </button>
+                    <button type="button" onclick="saveAccountsToCloud()" class="bg-emerald-700 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow">
+                        <i class="fa-solid fa-floppy-disk ml-1"></i> حفظ الحسابات في الشيت
+                    </button>
+                </div>
+
+                <div id="adminAccountsList" class="space-y-2 pt-2"></div>
+            </div>
+        </section>
+
+        <!-- 4. تبويب طلبات سحب الأرباح وتصفيتها -->
+        <section id="tab-withdrawals" class="tab-panel hidden space-y-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="font-extrabold text-sm text-primary">طلبات سحب أرباح الشركاء وتصفية الحسابات</h2>
+                <div id="adminWithdrawalsList" class="space-y-3"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const DEFAULT_SCRIPT_URL = (window.APP_CONFIG && window.APP_CONFIG.scriptUrl)
+            || "https://script.google.com/macros/s/AKfycbzO_nNO_EzwrHRUGJZeo9SdyTtj-fw4GBpfwojXcbNpf4GTq5VjBKlBl3fOfZVNaLhn/exec";
+
+        const safeStorage = {
+            get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+            set(key, val) { try { localStorage.setItem(key, val); } catch (e) {} },
+            remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+        };
+
+        // التحقق من جلسة الأدمن
+        const session = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_session') || 'null'); }
+            catch (e) { return null; }
+        })();
+
+        if (!session || session.role !== 'admin') {
+            window.location.href = 'login.html';
+        }
+
+        let storeConfig = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_config') || '{}'); }
+            catch (e) { return {}; }
+        })();
+
+        storeConfig = {
+            name: storeConfig.name || "متجر مدبولي للخضار والفاكهة",
+            whatsapp: storeConfig.whatsapp || "201000000000",
+            primaryColor: storeConfig.primaryColor || "#16a34a",
+            logoUrl: storeConfig.logoUrl || "",
+            googleSheetUrl: storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL
+        };
+
+        let deliveryZones = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_zones') || '[]'); }
+            catch (e) { return []; }
+        })();
+
+        let products = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_products') || '[]'); }
+            catch (e) { return []; }
+        })();
+
+        let accounts = (() => {
+            try { return JSON.parse(safeStorage.get('madbouly_accounts') || '[]'); }
+            catch (e) { return []; }
+        })();
+
+        let orders = [];
+        let withdrawals = [];
+        let tempLogoBase64 = storeConfig.logoUrl || "";
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (session && session.name) {
+                document.getElementById('adminWelcomeText').innerText = `مرحباً ${session.name} (صلاحية الأدمن)`;
+            }
+            applyHeaderTheme();
+            loadAdminInputs();
+            renderAdminProductsList();
+            renderAdminZonesList();
+            renderAccountsList();
+            renderOrdersList();
+            renderWithdrawalsList();
+            refreshAdminCloudData();
+        });
+
+        function applyHeaderTheme() {
+            document.getElementById('headerStoreName').innerText = `إدارة ${storeConfig.name}`;
+            document.getElementById('adminHeader').style.backgroundColor = storeConfig.primaryColor || '#16a34a';
+            document.documentElement.style.setProperty('--primary-color', storeConfig.primaryColor || '#16a34a');
+        }
+
+        function logoutAdmin() {
+            safeStorage.remove('madbouly_session');
+            window.location.href = 'login.html';
+        }
+
+        function switchTab(tabName, btnEl) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`)?.classList.remove('hidden');
+
+            document.querySelectorAll('.admin-tab-btn').forEach(b => {
+                b.classList.remove('bg-primary', 'text-white', 'font-extrabold');
+                b.classList.add('text-slate-600', 'font-bold');
+            });
+            if (btnEl) {
+                btnEl.classList.remove('text-slate-600', 'font-bold');
+                btnEl.classList.add('bg-primary', 'text-white', 'font-extrabold');
+            }
+        }
+
+        function loadAdminInputs() {
+            document.getElementById('settingStoreName').value = storeConfig.name || '';
+            document.getElementById('settingWhatsApp').value = storeConfig.whatsapp || '';
+            document.getElementById('settingGoogleSheet').value = storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL;
+            document.getElementById('settingColor').value = storeConfig.primaryColor || '#16a34a';
+            tempLogoBase64 = storeConfig.logoUrl || '';
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => { tempLogoBase64 = e.target.result; };
+            reader.readAsDataURL(file);
+        }
+
+        async function refreshAdminCloudData() {
+            const url = (document.getElementById('settingGoogleSheet')?.value || storeConfig.googleSheetUrl || '').trim();
+            if (!url) return;
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(`${url}${sep}action=getAdminData&t=${Date.now()}`, { cache: 'no-store' });
+                const data = await res.json();
+                if (!data || !data.success) return;
+
+                if (data.config && Object.keys(data.config).length > 0) {
+                    storeConfig = { ...storeConfig, ...data.config };
+                    applyHeaderTheme();
+                    loadAdminInputs();
+                }
+                if (Array.isArray(data.zones)) {
+                    deliveryZones = data.zones;
+                    renderAdminZonesList();
+                }
+                if (Array.isArray(data.products) && data.products.length > 0) {
+                    products = data.products;
+                    renderAdminProductsList();
+                }
+                if (Array.isArray(data.accounts)) {
+                    accounts = data.accounts;
+                    safeStorage.set('madbouly_accounts', JSON.stringify(accounts));
+                    renderAccountsList();
+                }
+                if (Array.isArray(data.orders)) {
+                    orders = data.orders;
+                    renderOrdersList();
+                }
+                if (Array.isArray(data.withdrawals)) {
+                    withdrawals = data.withdrawals;
+                    renderWithdrawalsList();
+                }
+            } catch (err) {
+                console.log('تعذر جلب بيانات الإدارة من السحابة:', err);
+            }
+        }
+
+        // ==================== المناطق ====================
+        function renderAdminZonesList() {
+            const list = document.getElementById('adminZonesList');
+            if (!list) return;
+            list.innerHTML = deliveryZones.map((z, idx) => `
+                <div class="flex justify-between items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+                    <span><b>${z.name}</b> — الشحن: ${z.fee} ج.م</span>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="editZone(${idx})" class="text-blue-600 p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" onclick="deleteZone(${idx})" class="text-red-600 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function editZone(index) {
+            const z = deliveryZones[index];
+            document.getElementById('newZoneName').value = z.name;
+            document.getElementById('newZoneFee').value = z.fee;
+            document.getElementById('editingZoneIndex').value = index;
+            const btn = document.getElementById('zoneActionBtn');
+            btn.innerText = "تحديث منطقة الشحن";
+            btn.classList.replace('bg-secondary', 'bg-blue-600');
+        }
+
+        function saveZoneItem() {
+            const name = document.getElementById('newZoneName').value.trim();
+            const fee = parseFloat(document.getElementById('newZoneFee').value);
+            const editIdx = parseInt(document.getElementById('editingZoneIndex').value, 10);
+            if (!name || isNaN(fee)) {
+                alert("برجاء إدخال اسم المنطقة وتكلفة الشحن بشكل صحيح");
+                return;
+            }
+            if (editIdx > -1) {
+                deliveryZones[editIdx] = { name, fee };
+                document.getElementById('editingZoneIndex').value = -1;
+                const btn = document.getElementById('zoneActionBtn');
+                btn.innerText = "إضافة منطقة الشحن";
+                btn.classList.replace('bg-blue-600', 'bg-secondary');
+            } else {
+                deliveryZones.push({ name, fee });
+            }
+            document.getElementById('newZoneName').value = '';
+            document.getElementById('newZoneFee').value = '';
+            renderAdminZonesList();
+        }
+
+        function deleteZone(index) {
+            deliveryZones.splice(index, 1);
+            renderAdminZonesList();
+        }
+
+        // ==================== المنتجات (بدون أي صور بديلة أو placeholder) ====================
+        function renderAdminProductsList() {
+            const list = document.getElementById('adminProductsList');
+            if (!list) return;
+            list.innerHTML = products.map((p, idx) => {
+                const thumb = p.image
+                    ? `<img src="${p.image}" alt="${p.name}" class="w-10 h-10 rounded-lg object-cover border border-slate-200">`
+                    : `<div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-image"></i></div>`;
+                return `
+                    <div class="flex justify-between items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            ${thumb}
+                            <div class="truncate">
+                                <b>${p.name}</b> — ${p.price} ج.م (${p.unit || 'كيلو'}) • <span class="text-slate-500">${p.category || 'خضار'}</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 flex-shrink-0">
+                            <button type="button" onclick="editProduct(${idx})" class="text-blue-600 p-1" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" onclick="deleteProduct(${idx})" class="text-red-600 p-1" title="حذف"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function editProduct(index) {
+            const p = products[index];
+            document.getElementById('newProdName').value = p.name;
+            document.getElementById('newProdPrice').value = p.price;
+            document.getElementById('newProdCategory').value = p.category || 'خضار';
+            document.getElementById('newProdUnit').value = p.unit || 'كيلو';
+            document.getElementById('editingProductIndex').value = index;
+            const btn = document.getElementById('productActionBtn');
+            btn.innerText = "تحديث المنتج في القائمة";
+            btn.classList.replace('bg-secondary', 'bg-blue-600');
+            btn.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function saveProductItem() {
+            const name = document.getElementById('newProdName').value.trim();
+            const price = parseFloat(document.getElementById('newProdPrice').value);
+            const category = document.getElementById('newProdCategory').value;
+            const unit = document.getElementById('newProdUnit').value;
+            const imageFile = document.getElementById('newProdImageFile').files?.[0];
+            const editIdx = parseInt(document.getElementById('editingProductIndex').value, 10);
+
+            if (!name || isNaN(price)) {
+                alert("برجاء إدخال اسم المنتج والسعر بشكل صحيح");
+                return;
+            }
+
+            const finalize = (imgData) => {
+                if (editIdx > -1) {
+                    products[editIdx] = {
+                        ...products[editIdx],
+                        name,
+                        price,
+                        category,
+                        unit,
+                        image: imgData !== undefined ? imgData : (products[editIdx].image || '')
+                    };
+                    document.getElementById('editingProductIndex').value = -1;
+                    const btn = document.getElementById('productActionBtn');
+                    btn.innerText = "إضافة المنتج للقائمة";
+                    btn.classList.replace('bg-blue-600', 'bg-secondary');
+                } else {
+                    const maxId = products.reduce((m, item) => Math.max(m, Number(item.id) || 0), 0);
+                    products.push({
+                        id: maxId + 1,
+                        name,
+                        price,
+                        category,
+                        unit,
+                        image: imgData || ''
+                    });
+                }
+                document.getElementById('newProdName').value = '';
+                document.getElementById('newProdPrice').value = '';
+                document.getElementById('newProdImageFile').value = '';
+                renderAdminProductsList();
+            };
+
+            if (imageFile) {
+                const reader = new FileReader();
+                reader.onload = e => finalize(e.target.result);
+                reader.readAsDataURL(imageFile);
+            } else {
+                finalize(undefined);
+            }
+        }
+
+        function deleteProduct(index) {
+            if (!confirm("هل أنت متأكد من حذف هذا المنتج؟")) return;
+            products.splice(index, 1);
+            renderAdminProductsList();
+        }
+
+        async function saveAndSyncEverything() {
+            storeConfig.name = document.getElementById('settingStoreName').value.trim() || "متجر مدبولي للخضار والفاكهة";
+            storeConfig.whatsapp = document.getElementById('settingWhatsApp').value.trim() || "201000000000";
+            storeConfig.googleSheetUrl = document.getElementById('settingGoogleSheet').value.trim() || DEFAULT_SCRIPT_URL;
+            storeConfig.primaryColor = document.getElementById('settingColor').value || "#16a34a";
+            storeConfig.logoUrl = tempLogoBase64 || "";
+
+            safeStorage.set('madbouly_config', JSON.stringify(storeConfig));
+            safeStorage.set('madbouly_zones', JSON.stringify(deliveryZones));
+            try { safeStorage.set('madbouly_products', JSON.stringify(products.slice(0, 10))); } catch (e) {}
+
+            applyHeaderTheme();
+
+            if (storeConfig.googleSheetUrl) {
+                try {
+                    await fetch(storeConfig.googleSheetUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            type: "sync",
+                            config: storeConfig,
+                            products,
+                            zones: deliveryZones
+                        })
+                    });
+                } catch (e) {}
+            }
+
+            alert("تم حفظ وتحديث البيانات بنجاح");
+        }
+
+        // ==================== الأوردرات والمناديب ====================
+        function renderOrdersList() {
+            const list = document.getElementById('adminOrdersList');
+            if (!list) return;
+            if (!orders.length) {
+                list.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">لا توجد أوردرات معروضة حالياً</div>`;
+                return;
+            }
+            const couriers = accounts.filter(a => a.role === 'courier');
+            list.innerHTML = orders.map(o => `
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <b>#${o.orderCode} — ${o.name} (${o.phone})</b>
+                        <span class="font-bold text-primary">${Number(o.total || 0).toFixed(2)} ج.م</span>
+                    </div>
+                    <div class="text-slate-600">${o.address || ''} — ${o.zone || ''}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                        <select id="ord-status-${o.orderCode}" class="bg-white border border-slate-200 rounded-lg p-2">
+                            <option value="جديد" ${o.status === 'جديد' ? 'selected' : ''}>جديد</option>
+                            <option value="جاري التوصيل" ${o.status === 'جاري التوصيل' ? 'selected' : ''}>جاري التوصيل</option>
+                            <option value="تم التوصيل" ${o.status === 'تم التوصيل' ? 'selected' : ''}>تم التوصيل</option>
+                            <option value="ملغي" ${o.status === 'ملغي' ? 'selected' : ''}>ملغي</option>
+                        </select>
+                        <select id="ord-courier-${o.orderCode}" class="bg-white border border-slate-200 rounded-lg p-2">
+                            <option value="">-- اختر المندوب --</option>
+                            ${couriers.map(c => `<option value="${c.username}" ${o.courier === c.username ? 'selected' : ''}>${c.name} (${c.username})</option>`).join('')}
+                        </select>
+                        <button type="button" onclick="updateOrderRow('${o.orderCode}')" class="bg-primary text-white font-bold rounded-lg p-2">
+                            حفظ حالة الأوردر
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function updateOrderRow(orderCode) {
+            const status = document.getElementById(`ord-status-${orderCode}`)?.value || 'جديد';
+            const courier = document.getElementById(`ord-courier-${orderCode}`)?.value || '';
+            const courierObj = accounts.find(a => a.username === courier);
+            const commission = courierObj ? Number(courierObj.commissionValue || 0) : 0;
+
+            const url = (storeConfig.googleSheetUrl || '').trim();
+            if (url) {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'updateOrder',
+                        orderCode,
+                        status,
+                        courier,
+                        courierCommission: commission
+                    })
+                });
+            }
+            alert("تم تحديث بيانات الأوردر");
+            refreshAdminCloudData();
+        }
+
+        // ==================== الشركاء والمناديب والحسابات ====================
+        function toggleRoleCommissionFields() {
+            const role = document.getElementById('accRole').value;
+            document.getElementById('accSharePercent').disabled = (role !== 'partner');
+            document.getElementById('accCommissionVal').disabled = (role !== 'courier');
+        }
+
+        function addAccountItem() {
+            const role = document.getElementById('accRole').value;
+            const username = document.getElementById('accUsername').value.trim();
+            const password = document.getElementById('accPassword').value.trim();
+            const name = document.getElementById('accName').value.trim() || username;
+            const sharePercent = Number(document.getElementById('accSharePercent').value || 0);
+            const commissionValue = Number(document.getElementById('accCommissionVal').value || 0);
+
+            if (!username || !password) {
+                alert("برجاء إدخال اسم المستخدم وكلمة المرور");
+                return;
+            }
+
+            accounts.push({
+                username,
+                password,
+                role,
+                name,
+                sharePercent: role === 'partner' ? sharePercent : 0,
+                commissionValue: role === 'courier' ? commissionValue : 0,
+                commissionType: 'fixed',
+                active: true
+            });
+
+            safeStorage.set('madbouly_accounts', JSON.stringify(accounts));
+            document.getElementById('accUsername').value = '';
+            document.getElementById('accPassword').value = '';
+            document.getElementById('accName').value = '';
+            renderAccountsList();
+        }
+
+        function removeAccountItem(idx) {
+            accounts.splice(idx, 1);
+            safeStorage.set('madbouly_accounts', JSON.stringify(accounts));
+            renderAccountsList();
+        }
+
+        function renderAccountsList() {
+            const list = document.getElementById('adminAccountsList');
+            if (!list) return;
+            const roleLabel = { admin: 'أدمن', partner: 'شريك', courier: 'مندوب' };
+            list.innerHTML = accounts.map((a, idx) => `
+                <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                    <div>
+                        <b>${a.name}</b> <span class="text-slate-500">(${a.username})</span>
+                        — <span class="font-bold text-primary">${roleLabel[a.role] || a.role}</span>
+                        ${a.role === 'partner' ? `• نسبة: <b>${a.sharePercent}%</b>` : ''}
+                        ${a.role === 'courier' ? `• عمولة: <b>${a.commissionValue} ج.م</b>` : ''}
+                    </div>
+                    <button type="button" onclick="removeAccountItem(${idx})" class="text-red-600 p-1"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `).join('');
+        }
+
+        async function saveAccountsToCloud() {
+            safeStorage.set('madbouly_accounts', JSON.stringify(accounts));
+            const url = (storeConfig.googleSheetUrl || '').trim();
+            if (url) {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'saveAccounts', accounts })
+                });
+            }
+            alert("تم حفظ الحسابات بنجاح");
+        }
+
+        // ==================== طلبات سحب أرباح الشركاء ====================
+        function renderWithdrawalsList() {
+            const list = document.getElementById('adminWithdrawalsList');
+            if (!list) return;
+            if (!withdrawals.length) {
+                list.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">لا توجد طلبات سحب حالياً</div>`;
+                return;
+            }
+            list.innerHTML = withdrawals.map(w => `
+                <div class="flex flex-wrap justify-between items-center bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs gap-2">
+                    <div>
+                        <b>#${w.id} — ${w.name}</b> (${w.username}) • المبلغ: <b class="text-primary">${Number(w.amount || 0).toFixed(2)} ج.م</b>
+                        <div class="text-slate-500">${w.date || ''} — الحالة: <b>${w.status}</b></div>
+                    </div>
+                    <button type="button" onclick="settleWithdrawal('${w.id}')" class="bg-green-600 hover:bg-green-700 text-white font-bold px-3 py-2 rounded-lg">
+                        تصفية الحساب
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        async function settleWithdrawal(withdrawalId) {
+            const url = (storeConfig.googleSheetUrl || '').trim();
+            if (url) {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'settleWithdrawal',
+                        withdrawalId,
+                        status: 'تمت التصفية',
+                        adminNote: 'تمت التصفية بواسطة الأدمن'
+                    })
+                });
+            }
+            alert("تمت تصفية طلب السحب");
+            refreshAdminCloudData();
+        }
+    </script>
+</body>
+</html>
