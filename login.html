@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - متجر مدبولي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="config.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: { primary: '#16a34a', secondary: '#ca8a04' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- شريط علوي بسيط للعودة للمتجر -->
+    <header id="topBar" class="bg-primary text-white shadow-sm">
+        <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid fa-basket-shopping text-xl flex-shrink-0"></i>
+                <span id="headerStoreName" class="font-bold text-base sm:text-lg truncate">متجر مدبولي للخضار والفاكهة</span>
+            </div>
+            <a href="index.html" class="bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 flex-shrink-0">
+                <i class="fa-solid fa-store"></i>
+                <span>العودة للمتجر</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- حاوية تسجيل الدخول -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+            <div class="p-6 pb-4 text-center border-b border-slate-100">
+                <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h1 class="font-black text-xl text-slate-800">بوابة الدخول الموحدة</h1>
+                <p class="text-xs text-slate-500 mt-1">أدخل بياناتك وسيتعرف النظام على صلاحياتك تلقائياً</p>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label for="usernameInput" class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم / الكود:</label>
+                        <div class="relative">
+                            <input type="text" id="usernameInput" placeholder="أدخل اسم المستخدم أو الكود" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:border-primary focus:bg-white transition">
+                            <i class="fa-solid fa-user absolute right-3.5 top-3.5 text-slate-400 text-sm"></i>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="passwordInput" class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور:</label>
+                        <div class="relative">
+                            <input type="password" id="passwordInput" required placeholder="أدخل كلمة المرور" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 pr-10 pl-10 text-sm focus:outline-none focus:border-primary focus:bg-white transition">
+                            <i class="fa-solid fa-lock absolute right-3.5 top-3.5 text-slate-400 text-sm"></i>
+                            <button type="button" onclick="togglePasswordVisibility()" class="absolute left-3 top-3 text-slate-400 hover:text-slate-600 text-sm" title="إظهار/إخفاء كلمة المرور">
+                                <i id="eyeIcon" class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="errorBox" class="hidden bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-3 rounded-xl flex items-center gap-2">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span id="errorText">بيانات الدخول غير صحيحة</span>
+                    </div>
+
+                    <button type="submit" id="loginSubmitBtn" class="w-full bg-primary hover:opacity-95 text-white font-extrabold py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span>تسجيل الدخول</span>
+                    </button>
+                </form>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 leading-relaxed">
+                    <b class="text-slate-700">ملاحظة:</b> يُحدد النظام تلقائياً ما إذا كان الحساب أدمن أو شريكاً أو مندوباً فور التحقق من البيانات ويوجّهك لصفحتك المخصصة.
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const DEFAULT_SCRIPT_URL = (window.APP_CONFIG && window.APP_CONFIG.scriptUrl)
+            || "https://script.google.com/macros/s/AKfycbzO_nNO_EzwrHRUGJZeo9SdyTtj-fw4GBpfwojXcbNpf4GTq5VjBKlBl3fOfZVNaLhn/exec";
+
+        const LEGACY_ADMIN_PASS = "444888";
+
+        const safeStorage = {
+            get(key) {
+                try { return localStorage.getItem(key); } catch (e) { return null; }
+            },
+            set(key, val) {
+                try { localStorage.setItem(key, val); } catch (e) {}
+            }
+        };
+
+        (function initHeaderTheme() {
+            try {
+                const cfg = JSON.parse(safeStorage.get('madbouly_config') || '{}');
+                if (cfg.name) {
+                    document.getElementById('headerStoreName').innerText = cfg.name;
+                    document.title = `تسجيل الدخول - ${cfg.name}`;
+                }
+                if (cfg.primaryColor) {
+                    document.getElementById('topBar').style.backgroundColor = cfg.primaryColor;
+                    document.documentElement.style.setProperty('--primary-color', cfg.primaryColor);
+                }
+            } catch (e) {}
+        })();
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('passwordInput');
+            const icon = document.getElementById('eyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function showError(msg) {
+            const box = document.getElementById('errorBox');
+            document.getElementById('errorText').innerText = msg;
+            box.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorBox').classList.add('hidden');
+        }
+
+        function normalizeRole(role) {
+            const r = String(role || '').trim().toLowerCase();
+            if (r === 'admin' || r === 'أدمن' || r === 'ادمن') return 'admin';
+            if (r === 'partner' || r === 'شريك') return 'partner';
+            if (r === 'courier' || r === 'مندوب') return 'courier';
+            return '';
+        }
+
+        function saveSessionAndRedirect(userObj) {
+            const role = normalizeRole(userObj.role);
+            if (!role) {
+                showError('نوع الحساب غير معروف');
+                return;
+            }
+
+            const sessionData = {
+                role,
+                username: userObj.username || '',
+                name: userObj.name || userObj.username || role,
+                sharePercent: Number(userObj.sharePercent ?? 100),
+                commissionValue: Number(userObj.commissionValue ?? 0),
+                commissionType: userObj.commissionType || 'fixed',
+                token: userObj.token || ('sess_' + Date.now()),
+                loginAt: Date.now()
+            };
+
+            safeStorage.set('madbouly_session', JSON.stringify(sessionData));
+
+            if (role === 'admin') {
+                window.location.href = 'admin.html';
+            } else if (role === 'partner') {
+                window.location.href = 'partner.html';
+            } else if (role === 'courier') {
+                window.location.href = 'courier.html';
+            }
+        }
+
+        // بحث محلي في الحسابات المخزنة (للتجربة أو عند غياب الشبكة)
+        function findLocalAccount(username, password) {
+            const cleanUser = String(username || '').trim().toLowerCase();
+            try {
+                const accounts = JSON.parse(safeStorage.get('madbouly_accounts') || '[]');
+                if (Array.isArray(accounts)) {
+                    const matched = accounts.find(acc => {
+                        const accUser = String(acc.username || acc.code || '').trim().toLowerCase();
+                        const userMatches = cleanUser ? accUser === cleanUser : true;
+                        return userMatches && String(acc.password) === String(password);
+                    });
+                    if (matched && normalizeRole(matched.role)) {
+                        return { ...matched, role: normalizeRole(matched.role) };
+                    }
+                }
+            } catch (e) {}
+
+            // دخول الأدمن الافتراضي عند إدخال الباسورد الأساسي
+            if (password === LEGACY_ADMIN_PASS && (!cleanUser || cleanUser === 'admin')) {
+                return {
+                    role: 'admin',
+                    username: cleanUser || 'admin',
+                    name: 'الأدمن الرئيسي'
+                };
+            }
+            return null;
+        }
+
+        function getScriptUrl() {
+            try {
+                const cfg = JSON.parse(safeStorage.get('madbouly_config') || '{}');
+                return (cfg.googleSheetUrl && cfg.googleSheetUrl.trim()) || DEFAULT_SCRIPT_URL;
+            } catch (e) {
+                return DEFAULT_SCRIPT_URL;
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            hideError();
+
+            const username = document.getElementById('usernameInput').value.trim();
+            const password = document.getElementById('passwordInput').value;
+
+            if (!password) {
+                showError('برجاء إدخال كلمة المرور');
+                return;
+            }
+
+            const submitBtn = document.getElementById('loginSubmitBtn');
+            const originalHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري التحقق...</span>`;
+
+            const scriptUrl = getScriptUrl();
+            if (scriptUrl) {
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 7000);
+
+                    const res = await fetch(scriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'login',
+                            username: username,
+                            password: password
+                        }),
+                        signal: controller.signal
+                    });
+                    clearTimeout(timer);
+
+                    const data = await res.json();
+                    if (data && data.success && data.user && normalizeRole(data.user.role)) {
+                        saveSessionAndRedirect({ ...data.user, role: normalizeRole(data.user.role) });
+                        return;
+                    }
+                } catch (err) {
+                    // السقوط بأمان للتحقق المحلي إذا لم يستجب السكريبت بعد
+                }
+            }
+
+            const localUser = findLocalAccount(username, password);
+            if (localUser) {
+                saveSessionAndRedirect(localUser);
+                return;
+            }
+
+            showError('اسم المستخدم أو كلمة المرور غير صحيحة');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalHtml;
+        }
+    </script>
+</body>
+</html>
