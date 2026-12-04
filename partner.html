@@ -173,14 +173,12 @@
 
         async function refreshPartnerData() {
             const url = getScriptUrl();
-            if (!url || !partnerInfo.username) return;
+            if (!url || !session?.username || !session?.password) return;
 
             try {
                 const sep = url.includes('?') ? '&' : '?';
-                const res = await fetch(
-                    `${url}${sep}action=getPartnerData&username=${encodeURIComponent(partnerInfo.username)}&t=${Date.now()}`,
-                    { cache: 'no-store' }
-                );
+                const q = `action=getPartnerData&username=${encodeURIComponent(session.username)}&password=${encodeURIComponent(session.password)}&t=${Date.now()}`;
+                const res = await fetch(`${url}${sep}${q}`, { cache: 'no-store' });
                 const data = await res.json();
                 if (!data || !data.success) return;
 
@@ -247,7 +245,7 @@
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري الإرسال...</span>`;
 
             const url = getScriptUrl();
-            if (url) {
+            if (url && session && session.username && session.password) {
                 try {
                     await fetch(url, {
                         method: 'POST',
@@ -255,7 +253,8 @@
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({
                             action: 'requestWithdrawal',
-                            username: partnerInfo.username,
+                            username: session.username,
+                            password: session.password,
                             name: partnerInfo.name,
                             amount: amount
                         })
