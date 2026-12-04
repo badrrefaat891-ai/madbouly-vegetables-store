@@ -306,12 +306,13 @@
             reader.readAsDataURL(file);
         }
 
-        async function refreshAdminCloudData() {
+async function refreshAdminCloudData() {
             const url = (document.getElementById('settingGoogleSheet')?.value || storeConfig.googleSheetUrl || '').trim();
             if (!url) return;
             try {
                 const sep = url.includes('?') ? '&' : '?';
-                const res = await fetch(`${url}${sep}action=getAdminData&t=${Date.now()}`, { cache: 'no-store' });
+                const q = `action=getAdminData&username=${encodeURIComponent(session.username)}&password=${encodeURIComponent(session.password)}&t=${Date.now()}`;
+                const res = await fetch(`${url}${sep}${q}`, { cache: 'no-store' });
                 const data = await res.json();
                 if (!data || !data.success) return;
 
@@ -508,14 +509,17 @@
 
             applyHeaderTheme();
 
-            if (storeConfig.googleSheetUrl) {
+            if (storeConfig.googleSheetUrl && session && session.username && session.password) {
                 try {
                     await fetch(storeConfig.googleSheetUrl, {
                         method: 'POST',
                         mode: 'no-cors',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({
+                            action: 'saveAdminAll',
                             type: "sync",
+                            username: session.username,
+                            password: session.password,
                             config: storeConfig,
                             products,
                             zones: deliveryZones
@@ -569,13 +573,15 @@
             const commission = courierObj ? Number(courierObj.commissionValue || 0) : 0;
 
             const url = (storeConfig.googleSheetUrl || '').trim();
-            if (url) {
+            if (url && session && session.username && session.password) {
                 await fetch(url, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         action: 'updateOrder',
+                        username: session.username,
+                        password: session.password,
                         orderCode,
                         status,
                         courier,
@@ -651,12 +657,17 @@
         async function saveAccountsToCloud() {
             safeStorage.set('madbouly_accounts', JSON.stringify(accounts));
             const url = (storeConfig.googleSheetUrl || '').trim();
-            if (url) {
+            if (url && session && session.username && session.password) {
                 await fetch(url, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: 'saveAccounts', accounts })
+                    body: JSON.stringify({
+                        action: 'saveAccounts',
+                        username: session.username,
+                        password: session.password,
+                        accounts
+                    })
                 });
             }
             alert("تم حفظ الحسابات بنجاح");
@@ -685,13 +696,15 @@
 
         async function settleWithdrawal(withdrawalId) {
             const url = (storeConfig.googleSheetUrl || '').trim();
-            if (url) {
+            if (url && session && session.username && session.password) {
                 await fetch(url, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         action: 'settleWithdrawal',
+                        username: session.username,
+                        password: session.password,
                         withdrawalId,
                         status: 'تمت التصفية',
                         adminNote: 'تمت التصفية بواسطة الأدمن'
