@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <script src="config.js"></script>
     <script>
-        // بدء سحب الصفحة الأولى فوراً في الخلفية قبل انتظار تحميل CSS والخطوط
-        window.__EARLY_PAGE1_PROMISE__ = (function () {
+        // تنظيف أي رابط قديم وإطلاق getConfig وصفحات 1..8 بالتوازي في أول لحظة
+        window.__EARLY_FETCH_CACHE__ = (function () {
             try {
                 var rawCfg = localStorage.getItem('madbouly_config');
                 if (rawCfg) {
@@ -29,11 +29,30 @@
             if (!baseUrl) return null;
 
             var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
-            var url = baseUrl + sep + 'action=getData&page=1&pageSize=' + pageSize + '&t=' + Date.now();
-            return fetch(url, { cache: 'no-store' }).then(function (r) {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.json();
-            });
+            var ts = Date.now();
+
+            var configPromise = fetch(baseUrl + sep + 'action=getConfig&t=' + ts, { cache: 'no-store' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                });
+
+            var pagesPromises = {};
+            for (var p = 1; p <= 8; p++) {
+                (function (pageNum) {
+                    var pageUrl = baseUrl + sep + 'action=getData&page=' + pageNum + '&pageSize=' + pageSize + '&t=' + ts;
+                    pagesPromises[pageNum] = fetch(pageUrl, { cache: 'no-store' })
+                        .then(function (r) {
+                            if (!r.ok) throw new Error('HTTP ' + r.status);
+                            return r.json();
+                        });
+                })(p);
+            }
+
+            return {
+                config: configPromise,
+                pages: pagesPromises
+            };
         })();
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -341,6 +360,8 @@
             startInitialLoad();
         });
 
+        const INITIAL_PARALLEL_PAGES = 8;
+
         function retryLoadProducts() {
             fetchGeneration++;
             pagesMap = {};
@@ -348,11 +369,56 @@
             totalRemotePages = 1;
             failedPageNumbers = [];
             initialPageRendered = false;
-            window.__EARLY_PAGE1_PROMISE__ = null;
+            window.__EARLY_FETCH_CACHE__ = null;
             hideErrorState();
             updatePartialErrorBanner();
             showSplashScreen();
             startInitialLoad();
+        }
+
+        function fetchConfigWithRetry(maxRetries, genId) {
+            const scriptUrl = getScriptEndpoint();
+            const sep = scriptUrl.includes('?') ? '&' : '?';
+            const url = `${scriptUrl}${sep}action=getConfig&t=${Date.now()}`;
+
+            const attemptFetch = (attempt) => {
+                if (genId !== fetchGeneration) return Promise.reject(new Error('cancelled'));
+
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+                const earlyCache = window.__EARLY_FETCH_CACHE__;
+                const reqPromise = (attempt === 0 && earlyCache && earlyCache.config)
+                    ? earlyCache.config
+                    : fetch(url, { cache: 'no-store', signal: controller.signal }).then(res => {
+                        if (!res.ok) throw new Error('تعذر جلب إعدادات المتجر');
+                        return res.json();
+                    });
+
+                if (attempt === 0 && earlyCache && earlyCache.config) {
+                    earlyCache.config = null;
+                }
+
+                return reqPromise
+                    .then(data => {
+                        clearTimeout(timeoutId);
+                        if (!data || !data.success) {
+                            throw new Error((data && data.message) || 'تعذر قراءة إعدادات المتجر');
+                        }
+                        return data;
+                    })
+                    .catch(err => {
+                        clearTimeout(timeoutId);
+                        if (genId !== fetchGeneration) throw err;
+                        if (attempt < maxRetries) {
+                            return new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)))
+                                .then(() => attemptFetch(attempt + 1));
+                        }
+                        throw err;
+                    });
+            };
+
+            return attemptFetch(0);
         }
 
         function fetchSinglePageWithRetry(pageNum, maxRetries, genId) {
@@ -366,15 +432,18 @@
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-                const reqPromise = (pageNum === 1 && attempt === 0 && window.__EARLY_PAGE1_PROMISE__)
-                    ? window.__EARLY_PAGE1_PROMISE__
+                const earlyCache = window.__EARLY_FETCH_CACHE__;
+                const hasEarlyPage = (attempt === 0 && earlyCache && earlyCache.pages && earlyCache.pages[pageNum]);
+
+                const reqPromise = hasEarlyPage
+                    ? earlyCache.pages[pageNum]
                     : fetch(url, { cache: 'no-store', signal: controller.signal }).then(res => {
                         if (!res.ok) throw new Error('استجابة غير ناجحة من الخادم');
                         return res.json();
                     });
 
-                if (pageNum === 1 && attempt === 0) {
-                    window.__EARLY_PAGE1_PROMISE__ = null;
+                if (hasEarlyPage) {
+                    delete earlyCache.pages[pageNum];
                 }
 
                 return reqPromise
@@ -399,6 +468,27 @@
             return attemptFetch(0);
         }
 
+        function applyRemoteConfigData(data) {
+            if (!data || !data.success) return;
+
+            if (data.config && typeof data.config === 'object') {
+                storeConfig = {
+                    ...storeConfig,
+                    name: data.config.name || storeConfig.name,
+                    whatsapp: data.config.whatsapp || storeConfig.whatsapp,
+                    primaryColor: data.config.primaryColor || storeConfig.primaryColor,
+                    logoUrl: data.config.logoUrl !== undefined ? data.config.logoUrl : storeConfig.logoUrl,
+                    googleSheetUrl: getScriptEndpoint()
+                };
+                applyStoreConfig();
+            }
+
+            if (Array.isArray(data.zones)) {
+                deliveryZones = data.zones;
+                populateDeliveryZones();
+            }
+        }
+
         function startInitialLoad() {
             const genId = ++fetchGeneration;
             const scriptUrl = getScriptEndpoint();
@@ -411,59 +501,22 @@
                 return;
             }
 
-            // 1) جلب الصفحة الأولى (10 منتجات) وإظهارها فوراً
-            fetchSinglePageWithRetry(1, 2, genId)
-                .then(data => {
+            // 1) استقبال الإعدادات ومناطق الشحن بالتوازي وتطبيقها فوراً عند الوصول دون حجب المنتجات
+            fetchConfigWithRetry(2, genId)
+                .then(cfgData => {
                     if (genId !== fetchGeneration) return;
-
-                    if (data.config && typeof data.config === 'object') {
-                        storeConfig = {
-                            ...storeConfig,
-                            name: data.config.name || storeConfig.name,
-                            whatsapp: data.config.whatsapp || storeConfig.whatsapp,
-                            primaryColor: data.config.primaryColor || storeConfig.primaryColor,
-                            logoUrl: data.config.logoUrl !== undefined ? data.config.logoUrl : storeConfig.logoUrl,
-                            googleSheetUrl: getScriptEndpoint()
-                        };
-                        applyStoreConfig();
-                    }
-
-                    if (Array.isArray(data.zones)) {
-                        deliveryZones = data.zones;
-                        populateDeliveryZones();
-                    }
-
-                    pagesMap[1] = sanitizeProducts(data.products || []);
-                    totalRemotePages = Math.max(1, Number(data.totalPages) || 1);
-                    rebuildAllProductsFromPages();
-
-                    hideErrorState();
-                    renderProducts();
-                    initialPageRendered = true;
-                    hideSplashScreen();
-
-                    // 2) إطلاق باقي الصفحات (2..totalPages) بالتوازي فوراً
-                    if (totalRemotePages > 1) {
-                        const remainingPages = [];
-                        for (let p = 2; p <= totalRemotePages; p++) {
-                            remainingPages.push(p);
-                        }
-                        fetchPagesInParallel(remainingPages, genId);
-                    }
+                    applyRemoteConfigData(cfgData);
                 })
                 .catch(err => {
-                    if (genId !== fetchGeneration) return;
-                    const isTimeout = err && err.name === 'AbortError';
-                    const errMsg = isTimeout
-                        ? 'انتهت مهلة الاتصال بالخادم قبل وصول المنتجات. اضغط إعادة المحاولة.'
-                        : (err && err.message) || 'حدث خطأ أثناء الاتصال بالخادم.';
-
-                    pagesMap = {};
-                    allProducts = [];
-                    initialPageRendered = false;
-                    hideSplashScreen();
-                    showErrorState(errMsg);
+                    console.log('تنبيه الإعدادات:', err);
                 });
+
+            // 2) إطلاق الصفحات 1..8 بالتوازي فوراً من أول لحظة
+            const initialBatch = [];
+            for (let p = 1; p <= INITIAL_PARALLEL_PAGES; p++) {
+                initialBatch.push(p);
+            }
+            fetchPagesInParallel(initialBatch, genId);
         }
 
         function fetchPagesInParallel(pageNumbers, genId) {
@@ -471,15 +524,57 @@
                 fetchSinglePageWithRetry(pageNum, 2, genId)
                     .then(data => {
                         if (genId !== fetchGeneration) return;
+
+                        const remoteTotal = Math.max(1, Number(data.totalPages) || 1);
+                        const wasKnownTotal = totalRemotePages;
+                        totalRemotePages = Math.max(totalRemotePages, remoteTotal);
+
+                        // إذا اكتشفنا وجود صفحات إضافية بعد الصفحة 8، نطلبها بالتوازي فوراً
+                        if (remoteTotal > INITIAL_PARALLEL_PAGES && remoteTotal > wasKnownTotal) {
+                            const extraPages = [];
+                            const startExtra = Math.max(INITIAL_PARALLEL_PAGES + 1, wasKnownTotal + 1);
+                            for (let p = startExtra; p <= remoteTotal; p++) {
+                                if (!pagesMap[p]) extraPages.push(p);
+                            }
+                            if (extraPages.length > 0) {
+                                fetchPagesInParallel(extraPages, genId);
+                            }
+                        }
+
+                        // تخزين الصفحة (الصفحات الفارغة تتخزن كمصفوفة فارغة بدون أي خطأ)
                         pagesMap[pageNum] = sanitizeProducts(data.products || []);
                         failedPageNumbers = failedPageNumbers.filter(p => p !== pageNum);
                         rebuildAllProductsFromPages();
-                        renderProducts();
+
+                        if (pageNum === 1) {
+                            hideErrorState();
+                            renderProducts();
+                            initialPageRendered = true;
+                            hideSplashScreen();
+                        } else if (initialPageRendered && pagesMap[pageNum].length > 0) {
+                            renderProducts();
+                        }
+
                         updatePartialErrorBanner();
                     })
-                    .catch(() => {
+                    .catch(err => {
                         if (genId !== fetchGeneration) return;
-                        if (failedPageNumbers.indexOf(pageNum) === -1) {
+
+                        if (pageNum === 1 && !initialPageRendered) {
+                            const isTimeout = err && err.name === 'AbortError';
+                            const errMsg = isTimeout
+                                ? 'انتهت مهلة الاتصال بالخادم قبل وصول المنتجات. اضغط إعادة المحاولة.'
+                                : (err && err.message) || 'حدث خطأ أثناء الاتصال بالخادم.';
+
+                            pagesMap = {};
+                            allProducts = [];
+                            initialPageRendered = false;
+                            hideSplashScreen();
+                            showErrorState(errMsg);
+                            return;
+                        }
+
+                        if (pageNum <= totalRemotePages && failedPageNumbers.indexOf(pageNum) === -1) {
                             failedPageNumbers.push(pageNum);
                         }
                         updatePartialErrorBanner();
@@ -550,13 +645,16 @@
                 return;
             }
 
-            const htmlChunks = filtered.map(p => {
+            const htmlChunks = filtered.map((p, idx) => {
                 const unitText = p.unit || 'كيلو';
                 const stepVal = unitText === 'كيلو' ? '0.05' : '1';
                 const inputId = `weight-${p.id}`;
                 const savedQty = preservedQuantities[inputId] !== undefined ? preservedQuantities[inputId] : '1';
+                // أول 6 صور بأولوية eager لتظهر لحظياً فوق الطية، وباقي الصور lazy
+                const loadingAttr = idx < 6 ? 'eager' : 'lazy';
+                const priorityAttr = idx < 4 ? ' fetchpriority="high"' : '';
                 const mediaHtml = p.image
-                    ? `<img src="${p.image}" alt="${p.name}" loading="lazy" decoding="async" class="w-full h-36 object-cover">`
+                    ? `<img src="${p.image}" alt="${p.name}" loading="${loadingAttr}"${priorityAttr} decoding="async" class="w-full h-36 object-cover">`
                     : `<div class="w-full h-36 flex items-center justify-center text-slate-300 text-3xl"><i class="fa-solid fa-leaf"></i></div>`;
 
                 return `
