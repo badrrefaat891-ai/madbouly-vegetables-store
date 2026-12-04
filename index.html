@@ -278,6 +278,24 @@
             fetchPageFromCloud(1, false);
         }
 
+        function getScriptEndpoint() {
+            try {
+                const rawCfg = localStorage.getItem('madbouly_config');
+                if (rawCfg) {
+                    const parsed = JSON.parse(rawCfg);
+                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
+                        delete parsed.googleSheetUrl;
+                        localStorage.setItem('madbouly_config', JSON.stringify(parsed));
+                    }
+                }
+            } catch (e) {}
+
+            if (window.APP_CONFIG && typeof window.APP_CONFIG.scriptUrl === 'string' && window.APP_CONFIG.scriptUrl.trim() !== '') {
+                return window.APP_CONFIG.scriptUrl.trim();
+            }
+            return String(DEFAULT_SCRIPT_URL || '').trim();
+        }
+
         function fetchPageFromCloud(pageNum, appendMode) {
             if (isFetchingPage) return;
             isFetchingPage = true;
@@ -285,7 +303,9 @@
             const btnText = document.getElementById('loadMoreText');
             if (appendMode && btnText) btnText.innerText = 'جاري تحميل المزيد...';
 
-            const scriptUrl = (storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL || '').trim();
+            const scriptUrl = getScriptEndpoint();
+            storeConfig.googleSheetUrl = scriptUrl;
+
             if (!scriptUrl) {
                 isFetchingPage = false;
                 if (!appendMode) {
@@ -321,7 +341,7 @@
                             whatsapp: data.config.whatsapp || storeConfig.whatsapp,
                             primaryColor: data.config.primaryColor || storeConfig.primaryColor,
                             logoUrl: data.config.logoUrl !== undefined ? data.config.logoUrl : storeConfig.logoUrl,
-                            googleSheetUrl: data.config.googleSheetUrl || scriptUrl
+                            googleSheetUrl: getScriptEndpoint()
                         };
                         applyStoreConfig();
                     }
@@ -647,7 +667,7 @@
             msg += `💰 *الإجمالي الكلي:* ${total.toFixed(2)} جنيهاً (شامل الشحن)\n`;
             if (notes) { msg += `📝 *ملاحظة:* ${notes}\n`; }
 
-            const scriptUrl = (storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL || '').trim();
+            const scriptUrl = getScriptEndpoint();
             if (scriptUrl) {
                 fetch(scriptUrl, {
                     method: 'POST',
