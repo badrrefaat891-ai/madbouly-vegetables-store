@@ -4,11 +4,41 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title id="pageTitle">متجر مدبولي للخضار والفاكهة</title>
+    <link rel="preconnect" href="https://script.google.com" crossorigin>
+    <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <script src="config.js"></script>
+    <script>
+        // بدء سحب الصفحة الأولى فوراً في الخلفية قبل انتظار تحميل CSS والخطوط
+        window.__EARLY_PAGE1_PROMISE__ = (function () {
+            try {
+                var rawCfg = localStorage.getItem('madbouly_config');
+                if (rawCfg) {
+                    var parsed = JSON.parse(rawCfg);
+                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
+                        delete parsed.googleSheetUrl;
+                        localStorage.setItem('madbouly_config', JSON.stringify(parsed));
+                    }
+                }
+            } catch (e) {}
+
+            var baseUrl = (window.APP_CONFIG && window.APP_CONFIG.scriptUrl)
+                || "https://script.google.com/macros/s/AKfycbzO_nNO_EzwrHRUGJZeo9SdyTtj-fw4GBpfwojXcbNpf4GTq5VjBKlBl3fOfZVNaLhn/exec";
+            var pageSize = (window.APP_CONFIG && window.APP_CONFIG.pageSize) || 10;
+            if (!baseUrl) return null;
+
+            var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
+            var url = baseUrl + sep + 'action=getData&page=1&pageSize=' + pageSize + '&t=' + Date.now();
+            return fetch(url, { cache: 'no-store' }).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            });
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- ملف الإعدادات المشترك للمنظومة -->
-    <script src="config.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
     <script>
         tailwind.config = {
             theme: {
@@ -96,11 +126,11 @@
 
         <div id="productsGrid" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
 
-        <!-- زر عرض المزيد (لتحميل الصفحات التالية من شيت المنتجات: 10 منتجات لكل صفحة) -->
-        <div id="loadMoreContainer" class="mt-8 text-center hidden">
-            <button type="button" id="loadMoreBtn" onclick="loadMoreProducts()" class="bg-white hover:bg-slate-100 text-primary border-2 border-primary font-bold px-6 py-2.5 rounded-xl text-sm shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-solid fa-rotate"></i>
-                <span id="loadMoreText">عرض المزيد من المنتجات</span>
+        <!-- تنبيه صغير في حال فشل إحدى الصفحات الإضافية بعد إعادة المحاولة مرتين -->
+        <div id="partialErrorBanner" class="hidden mt-6 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-xs flex items-center justify-between gap-3 max-w-lg mx-auto">
+            <span id="partialErrorText">تعذر تحميل بعض المنتجات الإضافية.</span>
+            <button type="button" onclick="retryFailedPages()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-lg whitespace-nowrap">
+                إعادة المحاولة
             </button>
         </div>
     </main>
@@ -212,16 +242,53 @@
             });
         }
 
-        // تبدأ فارغة تماماً ولا تُقرأ من localStorage أبداً
+        function getScriptEndpoint() {
+            try {
+                const rawCfg = localStorage.getItem('madbouly_config');
+                if (rawCfg) {
+                    const parsed = JSON.parse(rawCfg);
+                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
+                        delete parsed.googleSheetUrl;
+                        localStorage.setItem('madbouly_config', JSON.stringify(parsed));
+                    }
+                }
+            } catch (e) {}
+
+            if (window.APP_CONFIG && typeof window.APP_CONFIG.scriptUrl === 'string' && window.APP_CONFIG.scriptUrl.trim() !== '') {
+                return window.APP_CONFIG.scriptUrl.trim();
+            }
+            return String(DEFAULT_SCRIPT_URL || '').trim();
+        }
+
+        // تخزين الصفحات في مصفوفة مرتبة برقم الصفحة (pagesMap[1], pagesMap[2]...) لضمان ترتيب العرض دائماً
+        let pagesMap = {};
         let allProducts = [];
-        let visibleCount = PAGE_SIZE;
-        let currentPageIndex = 1;
-        let hasMoreRemotePages = false;
-        let isFetchingPage = false;
+        let totalRemotePages = 1;
+        let failedPageNumbers = [];
         let initialPageRendered = false;
+        let fetchGeneration = 0;
 
         let cart = [];
         let currentCategory = 'all';
+
+        function rebuildAllProductsFromPages() {
+            const merged = [];
+            const seenIds = new Set();
+            const pageNums = Object.keys(pagesMap).map(Number).sort((a, b) => a - b);
+
+            for (let i = 0; i < pageNums.length; i++) {
+                const list = pagesMap[pageNums[i]] || [];
+                for (let j = 0; j < list.length; j++) {
+                    const item = list[j];
+                    const key = String(item.id);
+                    if (!seenIds.has(key)) {
+                        seenIds.add(key);
+                        merged.push(item);
+                    }
+                }
+            }
+            allProducts = merged;
+        }
 
         function showSplashScreen() {
             const splash = document.getElementById('splashScreen');
@@ -245,13 +312,9 @@
             const errorBox = document.getElementById('errorState');
             const msgEl = document.getElementById('errorStateMessage');
             const grid = document.getElementById('productsGrid');
-            const loadMore = document.getElementById('loadMoreContainer');
 
-            if (msgEl && message) {
-                msgEl.innerText = message;
-            }
+            if (msgEl && message) msgEl.innerText = message;
             if (grid) grid.innerHTML = '';
-            if (loadMore) loadMore.classList.add('hidden');
             if (errorBox) errorBox.classList.remove('hidden');
         }
 
@@ -260,79 +323,98 @@
             if (errorBox) errorBox.classList.add('hidden');
         }
 
+        function updatePartialErrorBanner() {
+            const banner = document.getElementById('partialErrorBanner');
+            if (!banner) return;
+            if (failedPageNumbers.length > 0 && initialPageRendered) {
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             applyStoreConfig();
             populateDeliveryZones();
             updateCartBadge();
             showSplashScreen();
-            fetchPageFromCloud(1, false);
+            startInitialLoad();
         });
 
         function retryLoadProducts() {
+            fetchGeneration++;
+            pagesMap = {};
             allProducts = [];
-            currentPageIndex = 1;
-            hasMoreRemotePages = false;
+            totalRemotePages = 1;
+            failedPageNumbers = [];
             initialPageRendered = false;
+            window.__EARLY_PAGE1_PROMISE__ = null;
             hideErrorState();
+            updatePartialErrorBanner();
             showSplashScreen();
-            fetchPageFromCloud(1, false);
+            startInitialLoad();
         }
 
-        function getScriptEndpoint() {
-            try {
-                const rawCfg = localStorage.getItem('madbouly_config');
-                if (rawCfg) {
-                    const parsed = JSON.parse(rawCfg);
-                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
-                        delete parsed.googleSheetUrl;
-                        localStorage.setItem('madbouly_config', JSON.stringify(parsed));
-                    }
+        function fetchSinglePageWithRetry(pageNum, maxRetries, genId) {
+            const scriptUrl = getScriptEndpoint();
+            const sep = scriptUrl.includes('?') ? '&' : '?';
+            const url = `${scriptUrl}${sep}action=getData&page=${pageNum}&pageSize=${PAGE_SIZE}&t=${Date.now()}`;
+
+            const attemptFetch = (attempt) => {
+                if (genId !== fetchGeneration) return Promise.reject(new Error('cancelled'));
+
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+                const reqPromise = (pageNum === 1 && attempt === 0 && window.__EARLY_PAGE1_PROMISE__)
+                    ? window.__EARLY_PAGE1_PROMISE__
+                    : fetch(url, { cache: 'no-store', signal: controller.signal }).then(res => {
+                        if (!res.ok) throw new Error('استجابة غير ناجحة من الخادم');
+                        return res.json();
+                    });
+
+                if (pageNum === 1 && attempt === 0) {
+                    window.__EARLY_PAGE1_PROMISE__ = null;
                 }
-            } catch (e) {}
 
-            if (window.APP_CONFIG && typeof window.APP_CONFIG.scriptUrl === 'string' && window.APP_CONFIG.scriptUrl.trim() !== '') {
-                return window.APP_CONFIG.scriptUrl.trim();
-            }
-            return String(DEFAULT_SCRIPT_URL || '').trim();
+                return reqPromise
+                    .then(data => {
+                        clearTimeout(timeoutId);
+                        if (!data || !data.success) {
+                            throw new Error((data && data.message) || 'تعذر قراءة البيانات من الخادم');
+                        }
+                        return data;
+                    })
+                    .catch(err => {
+                        clearTimeout(timeoutId);
+                        if (genId !== fetchGeneration) throw err;
+                        if (attempt < maxRetries) {
+                            return new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)))
+                                .then(() => attemptFetch(attempt + 1));
+                        }
+                        throw err;
+                    });
+            };
+
+            return attemptFetch(0);
         }
 
-        function fetchPageFromCloud(pageNum, appendMode) {
-            if (isFetchingPage) return;
-            isFetchingPage = true;
-
-            const btnText = document.getElementById('loadMoreText');
-            if (appendMode && btnText) btnText.innerText = 'جاري تحميل المزيد...';
-
+        function startInitialLoad() {
+            const genId = ++fetchGeneration;
             const scriptUrl = getScriptEndpoint();
             storeConfig.googleSheetUrl = scriptUrl;
 
             if (!scriptUrl) {
-                isFetchingPage = false;
-                if (!appendMode) {
-                    initialPageRendered = false;
-                    hideSplashScreen();
-                    showErrorState('رابط الخادم غير مضبوط في الإعدادات.');
-                }
+                initialPageRendered = false;
+                hideSplashScreen();
+                showErrorState('رابط الخادم غير مضبوط في الإعدادات.');
                 return;
             }
 
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-            const sep = scriptUrl.includes('?') ? '&' : '?';
-            const url = `${scriptUrl}${sep}action=getData&page=${pageNum}&pageSize=${PAGE_SIZE}&t=${Date.now()}`;
-
-            fetch(url, { cache: 'no-store', signal: controller.signal })
-                .then(res => {
-                    if (!res.ok) {
-                        throw new Error('استجابة غير ناجحة من الخادم');
-                    }
-                    return res.json();
-                })
+            // 1) جلب الصفحة الأولى (10 منتجات) وإظهارها فوراً
+            fetchSinglePageWithRetry(1, 2, genId)
                 .then(data => {
-                    if (!data || !data.success) {
-                        throw new Error((data && data.message) || 'تعذر قراءة البيانات من الخادم');
-                    }
+                    if (genId !== fetchGeneration) return;
 
                     if (data.config && typeof data.config === 'object') {
                         storeConfig = {
@@ -351,83 +433,66 @@
                         populateDeliveryZones();
                     }
 
-                    const incoming = sanitizeProducts(data.products || []);
-
-                    if (appendMode) {
-                        const existingIds = new Set(allProducts.map(item => String(item.id)));
-                        const uniqueNew = incoming.filter(item => !existingIds.has(String(item.id)));
-                        allProducts = allProducts.concat(uniqueNew);
-                        visibleCount = allProducts.length;
-                    } else {
-                        allProducts = incoming;
-                        visibleCount = PAGE_SIZE;
-                    }
-
-                    currentPageIndex = Number(data.currentPage) || pageNum;
-                    hasMoreRemotePages = Boolean(data.hasMore);
+                    pagesMap[1] = sanitizeProducts(data.products || []);
+                    totalRemotePages = Math.max(1, Number(data.totalPages) || 1);
+                    rebuildAllProductsFromPages();
 
                     hideErrorState();
                     renderProducts();
+                    initialPageRendered = true;
+                    hideSplashScreen();
 
-                    if (!appendMode) {
-                        initialPageRendered = true;
-                        hideSplashScreen();
+                    // 2) إطلاق باقي الصفحات (2..totalPages) بالتوازي فوراً
+                    if (totalRemotePages > 1) {
+                        const remainingPages = [];
+                        for (let p = 2; p <= totalRemotePages; p++) {
+                            remainingPages.push(p);
+                        }
+                        fetchPagesInParallel(remainingPages, genId);
                     }
                 })
                 .catch(err => {
+                    if (genId !== fetchGeneration) return;
                     const isTimeout = err && err.name === 'AbortError';
                     const errMsg = isTimeout
                         ? 'انتهت مهلة الاتصال بالخادم قبل وصول المنتجات. اضغط إعادة المحاولة.'
                         : (err && err.message) || 'حدث خطأ أثناء الاتصال بالخادم.';
 
-                    if (!appendMode) {
-                        allProducts = [];
-                        initialPageRendered = false;
-                        hideSplashScreen();
-                        showErrorState(errMsg);
-                    } else if (btnText) {
-                        btnText.innerText = 'إعادة تحميل الصفحة التالية';
-                    }
-                })
-                .finally(() => {
-                    clearTimeout(timeoutId);
-                    isFetchingPage = false;
-                    if (btnText && (!appendMode || allProducts.length > 0)) {
-                        btnText.innerText = 'عرض المزيد من المنتجات';
-                    }
-                    updateLoadMoreButton();
+                    pagesMap = {};
+                    allProducts = [];
+                    initialPageRendered = false;
+                    hideSplashScreen();
+                    showErrorState(errMsg);
                 });
         }
 
-        function loadMoreProducts() {
-            const totalFiltered = getFilteredProducts().length;
-            if (visibleCount < totalFiltered) {
-                visibleCount = Math.min(visibleCount + PAGE_SIZE, totalFiltered);
-                renderProducts();
-                return;
-            }
-            if (hasMoreRemotePages) {
-                fetchPageFromCloud(currentPageIndex + 1, true);
-            }
+        function fetchPagesInParallel(pageNumbers, genId) {
+            pageNumbers.forEach(pageNum => {
+                fetchSinglePageWithRetry(pageNum, 2, genId)
+                    .then(data => {
+                        if (genId !== fetchGeneration) return;
+                        pagesMap[pageNum] = sanitizeProducts(data.products || []);
+                        failedPageNumbers = failedPageNumbers.filter(p => p !== pageNum);
+                        rebuildAllProductsFromPages();
+                        renderProducts();
+                        updatePartialErrorBanner();
+                    })
+                    .catch(() => {
+                        if (genId !== fetchGeneration) return;
+                        if (failedPageNumbers.indexOf(pageNum) === -1) {
+                            failedPageNumbers.push(pageNum);
+                        }
+                        updatePartialErrorBanner();
+                    });
+            });
         }
 
-        function updateLoadMoreButton() {
-            const container = document.getElementById('loadMoreContainer');
-            const errorBox = document.getElementById('errorState');
-            if (!container) return;
-
-            if (errorBox && !errorBox.classList.contains('hidden')) {
-                container.classList.add('hidden');
-                return;
-            }
-
-            const totalFiltered = getFilteredProducts().length;
-            const hasMoreLocal = visibleCount < totalFiltered;
-            if (hasMoreLocal || hasMoreRemotePages) {
-                container.classList.remove('hidden');
-            } else {
-                container.classList.add('hidden');
-            }
+        function retryFailedPages() {
+            if (!failedPageNumbers.length) return;
+            const toRetry = failedPageNumbers.slice();
+            failedPageNumbers = [];
+            updatePartialErrorBanner();
+            fetchPagesInParallel(toRetry, fetchGeneration);
         }
 
         function applyStoreConfig() {
@@ -471,25 +536,31 @@
             const grid = document.getElementById('productsGrid');
             if (!grid) return;
 
+            // حفظ أي كميات أدخلها المستخدم قبل إعادة الرسم
+            const preservedQuantities = {};
+            grid.querySelectorAll('input[id^="weight-"]').forEach(inp => {
+                preservedQuantities[inp.id] = inp.value;
+            });
+
             const filtered = getFilteredProducts();
             if (filtered.length === 0) {
                 grid.innerHTML = allProducts.length === 0
                     ? `<div class="col-span-full text-center py-16 text-slate-400 font-semibold">لا توجد منتجات مضافة حالياً.</div>`
                     : `<div class="col-span-full text-center py-12 text-slate-400">عذراً، مفيش منتجات مطابقة للبحث!</div>`;
-                updateLoadMoreButton();
                 return;
             }
 
-            const sliceToShow = filtered.slice(0, visibleCount);
-            const htmlChunks = sliceToShow.map(p => {
+            const htmlChunks = filtered.map(p => {
                 const unitText = p.unit || 'كيلو';
                 const stepVal = unitText === 'كيلو' ? '0.05' : '1';
+                const inputId = `weight-${p.id}`;
+                const savedQty = preservedQuantities[inputId] !== undefined ? preservedQuantities[inputId] : '1';
                 const mediaHtml = p.image
-                    ? `<img src="${p.image}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover">`
-                    : `<div class="w-full h-full flex items-center justify-center text-slate-300 text-3xl"><i class="fa-solid fa-leaf"></i></div>`;
+                    ? `<img src="${p.image}" alt="${p.name}" loading="lazy" decoding="async" class="w-full h-36 object-cover">`
+                    : `<div class="w-full h-36 flex items-center justify-center text-slate-300 text-3xl"><i class="fa-solid fa-leaf"></i></div>`;
 
                 return `
-                    <div class="product-card bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between">
+                    <div class="product-card bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between h-full">
                         <div>
                             <div class="h-36 bg-slate-100 overflow-hidden relative">
                                 ${mediaHtml}
@@ -506,7 +577,7 @@
                         <div class="p-3 pt-0 space-y-2">
                             <div class="flex items-center justify-between text-xs bg-slate-50 p-1.5 rounded-xl border border-slate-200">
                                 <span class="text-slate-600 font-semibold pr-1">الكمية (${unitText}):</span>
-                                <input type="number" id="weight-${p.id}" step="${stepVal}" min="${stepVal}" value="1" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-center font-bold text-primary focus:outline-none">
+                                <input type="number" id="${inputId}" step="${stepVal}" min="${stepVal}" value="${savedQty}" class="w-20 bg-white border border-slate-300 rounded-lg px-2 py-1 text-center font-bold text-primary focus:outline-none">
                             </div>
                             <button type="button" onclick="addToCart('${p.id}')" class="w-full bg-primary/10 hover:bg-primary text-primary hover:text-white font-bold py-2 rounded-xl text-xs transition flex items-center justify-center gap-1">
                                 <i class="fa-solid fa-plus"></i> أضف للسلة
@@ -517,12 +588,10 @@
             });
 
             grid.innerHTML = htmlChunks.join('');
-            updateLoadMoreButton();
         }
 
         function setCategory(cat, btnEl) {
             currentCategory = cat;
-            visibleCount = PAGE_SIZE;
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 btn.classList.remove('bg-primary', 'text-white');
                 btn.classList.add('bg-white', 'text-slate-600');
@@ -535,7 +604,6 @@
         }
 
         function filterProducts() {
-            visibleCount = PAGE_SIZE;
             renderProducts();
         }
 
