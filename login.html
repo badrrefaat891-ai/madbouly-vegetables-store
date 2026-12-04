@@ -178,11 +178,20 @@
 
         function getScriptUrl() {
             try {
-                const cfg = JSON.parse(safeStorage.get('madbouly_config') || '{}');
-                return (cfg.googleSheetUrl && cfg.googleSheetUrl.trim()) || DEFAULT_SCRIPT_URL;
-            } catch (e) {
-                return DEFAULT_SCRIPT_URL;
+                const rawCfg = safeStorage.get('madbouly_config');
+                if (rawCfg) {
+                    const parsed = JSON.parse(rawCfg);
+                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
+                        delete parsed.googleSheetUrl;
+                        safeStorage.set('madbouly_config', JSON.stringify(parsed));
+                    }
+                }
+            } catch (e) {}
+
+            if (window.APP_CONFIG && typeof window.APP_CONFIG.scriptUrl === 'string' && window.APP_CONFIG.scriptUrl.trim() !== '') {
+                return window.APP_CONFIG.scriptUrl.trim();
             }
+            return String(DEFAULT_SCRIPT_URL || '').trim();
         }
 
         async function handleLogin(e) {
