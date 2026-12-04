@@ -306,8 +306,27 @@
             reader.readAsDataURL(file);
         }
 
-async function refreshAdminCloudData() {
-            const url = (document.getElementById('settingGoogleSheet')?.value || storeConfig.googleSheetUrl || '').trim();
+        function getScriptUrl() {
+            try {
+                const rawCfg = safeStorage.get('madbouly_config');
+                if (rawCfg) {
+                    const parsed = JSON.parse(rawCfg);
+                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
+                        delete parsed.googleSheetUrl;
+                        safeStorage.set('madbouly_config', JSON.stringify(parsed));
+                    }
+                }
+            } catch (e) {}
+
+            if (window.APP_CONFIG && typeof window.APP_CONFIG.scriptUrl === 'string' && window.APP_CONFIG.scriptUrl.trim() !== '') {
+                return window.APP_CONFIG.scriptUrl.trim();
+            }
+            return String(DEFAULT_SCRIPT_URL || '').trim();
+        }
+
+        async function refreshAdminCloudData() {
+            const url = getScriptUrl();
+            storeConfig.googleSheetUrl = url;
             if (!url) return;
             try {
                 const sep = url.includes('?') ? '&' : '?';
@@ -316,8 +335,10 @@ async function refreshAdminCloudData() {
                 const data = await res.json();
                 if (!data || !data.success) return;
 
-                if (data.config && Object.keys(data.config).length > 0) {
-                    storeConfig = { ...storeConfig, ...data.config };
+                if (data.config && typeof data.config === 'object') {
+                    const cleanCfg = { ...data.config };
+                    delete cleanCfg.googleSheetUrl;
+                    storeConfig = { ...storeConfig, ...cleanCfg, googleSheetUrl: getScriptEndpoint() };
                     applyHeaderTheme();
                     loadAdminInputs();
                 }
@@ -497,21 +518,29 @@ async function refreshAdminCloudData() {
         }
 
         async function saveAndSyncEverything() {
+            const scriptUrl = getScriptUrl();
             storeConfig.name = document.getElementById('settingStoreName').value.trim() || "متجر مدبولي للخضار والفاكهة";
             storeConfig.whatsapp = document.getElementById('settingWhatsApp').value.trim() || "201000000000";
-            storeConfig.googleSheetUrl = document.getElementById('settingGoogleSheet').value.trim() || DEFAULT_SCRIPT_URL;
             storeConfig.primaryColor = document.getElementById('settingColor').value || "#16a34a";
             storeConfig.logoUrl = tempLogoBase64 || "";
+            storeConfig.googleSheetUrl = scriptUrl;
 
-            safeStorage.set('madbouly_config', JSON.stringify(storeConfig));
+            const storageConfig = {
+                name: storeConfig.name,
+                whatsapp: storeConfig.whatsapp,
+                primaryColor: storeConfig.primaryColor,
+                logoUrl: storeConfig.logoUrl
+            };
+
+            safeStorage.set('madbouly_config', JSON.stringify(storageConfig));
             safeStorage.set('madbouly_zones', JSON.stringify(deliveryZones));
             try { safeStorage.set('madbouly_products', JSON.stringify(products.slice(0, 10))); } catch (e) {}
 
             applyHeaderTheme();
 
-            if (storeConfig.googleSheetUrl && session && session.username && session.password) {
+            if (scriptUrl && session && session.username && session.password) {
                 try {
-                    await fetch(storeConfig.googleSheetUrl, {
+                    await fetch(scriptUrl, {
                         method: 'POST',
                         mode: 'no-cors',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -520,7 +549,7 @@ async function refreshAdminCloudData() {
                             type: "sync",
                             username: session.username,
                             password: session.password,
-                            config: storeConfig,
+                            config: storageConfig,
                             products,
                             zones: deliveryZones
                         })
@@ -572,7 +601,7 @@ async function refreshAdminCloudData() {
             const courierObj = accounts.find(a => a.username === courier);
             const commission = courierObj ? Number(courierObj.commissionValue || 0) : 0;
 
-            const url = (storeConfig.googleSheetUrl || '').trim();
+            const url = getScriptUrl();
             if (url && session && session.username && session.password) {
                 await fetch(url, {
                     method: 'POST',
@@ -656,7 +685,7 @@ async function refreshAdminCloudData() {
 
         async function saveAccountsToCloud() {
             safeStorage.set('madbouly_accounts', JSON.stringify(accounts));
-            const url = (storeConfig.googleSheetUrl || '').trim();
+            const url = getScriptUrl();
             if (url && session && session.username && session.password) {
                 await fetch(url, {
                     method: 'POST',
@@ -695,7 +724,7 @@ async function refreshAdminCloudData() {
         }
 
         async function settleWithdrawal(withdrawalId) {
-            const url = (storeConfig.googleSheetUrl || '').trim();
+            const url = getScriptUrl();
             if (url && session && session.username && session.password) {
                 await fetch(url, {
                     method: 'POST',
