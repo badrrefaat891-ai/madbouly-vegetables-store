@@ -163,7 +163,21 @@
         }
 
         function getScriptUrl() {
-            return (storeConfig.googleSheetUrl && storeConfig.googleSheetUrl.trim()) || DEFAULT_SCRIPT_URL;
+            try {
+                const rawCfg = safeStorage.get('madbouly_config');
+                if (rawCfg) {
+                    const parsed = JSON.parse(rawCfg);
+                    if (parsed && typeof parsed === 'object' && 'googleSheetUrl' in parsed) {
+                        delete parsed.googleSheetUrl;
+                        safeStorage.set('madbouly_config', JSON.stringify(parsed));
+                    }
+                }
+            } catch (e) {}
+
+            if (window.APP_CONFIG && typeof window.APP_CONFIG.scriptUrl === 'string' && window.APP_CONFIG.scriptUrl.trim() !== '') {
+                return window.APP_CONFIG.scriptUrl.trim();
+            }
+            return String(DEFAULT_SCRIPT_URL || '').trim();
         }
 
         async function refreshCourierData() {
