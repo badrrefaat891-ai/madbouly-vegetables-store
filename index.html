@@ -7,7 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- ملف الإعدادات المشترك للمنظومة (يُنشأ في الخطوة القادمة) -->
+    <!-- ملف الإعدادات المشترك للمنظومة -->
     <script src="config.js"></script>
     <script>
         tailwind.config = {
@@ -27,7 +27,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
-    <!-- شاشة التحميل السريعة (مؤمنة ضد التعليق في متصفح فيسبوك) -->
+    <!-- شاشة التحميل (تبقى ظاهرة حتى وصول وعرض الصفحة الأولى من السيرفر) -->
     <div id="splashScreen" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center transition-opacity duration-200">
         <div class="relative w-24 h-24 flex items-center justify-center mb-4">
             <div class="absolute inset-0 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
@@ -37,7 +37,7 @@
             </div>
         </div>
         <h2 id="splashTitle" class="font-black text-lg text-slate-800 mb-1">مدبولي للخضار والفاكهة</h2>
-        <p class="text-xs text-slate-500 font-semibold">جاري التحميل...</p>
+        <p class="text-xs text-slate-500 font-semibold">جاري تحميل المنتجات من الخادم...</p>
     </div>
 
     <!-- النافبار العلوي -->
@@ -77,6 +77,21 @@
                 <button type="button" onclick="setCategory('خضار', this)" class="cat-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 transition shadow-sm">خضروات</button>
                 <button type="button" onclick="setCategory('فاكهة', this)" class="cat-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 transition shadow-sm">فواكه</button>
             </div>
+        </div>
+
+        <!-- رسالة الخطأ وإعادة المحاولة عند فشل أو تأخر السيرفر -->
+        <div id="errorState" class="hidden bg-white border border-red-200 rounded-2xl p-8 text-center shadow-sm max-w-lg mx-auto my-6 space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-600 flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-extrabold text-base text-slate-800">تعذر تحميل المنتجات من الخادم</h3>
+                <p id="errorStateMessage" class="text-xs text-slate-500">حدث خطأ أو استغرق الاتصال وقتاً أطول من المعتاد. يرجى المحاولة مرة أخرى.</p>
+            </div>
+            <button type="button" onclick="retryLoadProducts()" class="bg-primary hover:opacity-95 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow transition inline-flex items-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>إعادة المحاولة</span>
+            </button>
         </div>
 
         <div id="productsGrid" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
@@ -148,16 +163,7 @@
             || "https://script.google.com/macros/s/AKfycbzO_nNO_EzwrHRUGJZeo9SdyTtj-fw4GBpfwojXcbNpf4GTq5VjBKlBl3fOfZVNaLhn/exec";
 
         const PAGE_SIZE = (window.APP_CONFIG && window.APP_CONFIG.pageSize) || 10;
-
-        // تخزين آمن لا يسبب أخطاء في متصفح فيسبوك أو التصفح الخاص
-        const safeStorage = {
-            get(key) {
-                try { return localStorage.getItem(key); } catch (e) { return null; }
-            },
-            set(key, val) {
-                try { localStorage.setItem(key, val); } catch (e) {}
-            }
-        };
+        const REQUEST_TIMEOUT_MS = 12000;
 
         const isFBInApp = /FBAN|FBAV|Instagram|FB_IAB/i.test(navigator.userAgent || '');
 
@@ -176,31 +182,16 @@
             window.location.href = 'login.html';
         }
 
-        let storeConfig = (() => {
-            try {
-                return JSON.parse(safeStorage.get('madbouly_config')) || {};
-            } catch (e) { return {}; }
-        })();
-
-        storeConfig = {
-            name: storeConfig.name || "متجر مدبولي للخضار والفاكهة",
-            whatsapp: storeConfig.whatsapp || "201000000000",
-            primaryColor: storeConfig.primaryColor || "#16a34a",
-            logoUrl: storeConfig.logoUrl || "",
-            googleSheetUrl: storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL
+        // إعدادات ومناطق حية من السيرفر فقط (بدون أي قراءة أو تخزين لمنتجات أو أسعار/رسوم قديمة)
+        let storeConfig = {
+            name: "متجر مدبولي للخضار والفاكهة",
+            whatsapp: "201000000000",
+            primaryColor: "#16a34a",
+            logoUrl: "",
+            googleSheetUrl: DEFAULT_SCRIPT_URL
         };
 
-        let deliveryZones = (() => {
-            try {
-                return JSON.parse(safeStorage.get('madbouly_zones')) || [
-                    { name: "الدقي والعجوزة", fee: 20 },
-                    { name: "المهندسين", fee: 25 },
-                    { name: "الزمالك", fee: 30 }
-                ];
-            } catch (e) {
-                return [{ name: "الدقي والعجوزة", fee: 20 }];
-            }
-        })();
+        let deliveryZones = [];
 
         function sanitizeProducts(arr) {
             if (!Array.isArray(arr)) return [];
@@ -216,46 +207,76 @@
                     price: parseFloat(p.price || p.cost || 0) || 0,
                     unit: p.unit || 'كيلو',
                     category: cat,
-                    image: p.image || p.img || "https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=300"
+                    image: p.image || p.img || ""
                 };
             });
         }
 
-        let allProducts = sanitizeProducts((() => {
-            try { return JSON.parse(safeStorage.get('madbouly_products')) || []; }
-            catch (e) { return []; }
-        })());
-
+        // تبدأ فارغة تماماً ولا تُقرأ من localStorage أبداً
+        let allProducts = [];
         let visibleCount = PAGE_SIZE;
         let currentPageIndex = 1;
         let hasMoreRemotePages = false;
         let isFetchingPage = false;
+        let initialPageRendered = false;
 
         let cart = [];
         let currentCategory = 'all';
 
-        // إخفاء شاشة التحميل بأمان وعدم تركها معلقة في أي متصفح
-        function hideSplashScreen() {
+        function showSplashScreen() {
             const splash = document.getElementById('splashScreen');
-            if (!splash || splash.dataset.hidden === '1') return;
-            splash.dataset.hidden = '1';
-            splash.classList.add('opacity-0', 'pointer-events-none');
-            setTimeout(() => { splash.style.display = 'none'; }, 220);
+            if (!splash) return;
+            splash.style.display = 'flex';
+            splash.classList.remove('opacity-0', 'pointer-events-none');
         }
 
-        // مؤقت أمان إضافي لمتصفح فيسبوك في حال تأخر أي سكربت
-        setTimeout(hideSplashScreen, 900);
+        function hideSplashScreen() {
+            const splash = document.getElementById('splashScreen');
+            if (!splash) return;
+            splash.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                if (initialPageRendered) {
+                    splash.style.display = 'none';
+                }
+            }, 220);
+        }
+
+        function showErrorState(message) {
+            const errorBox = document.getElementById('errorState');
+            const msgEl = document.getElementById('errorStateMessage');
+            const grid = document.getElementById('productsGrid');
+            const loadMore = document.getElementById('loadMoreContainer');
+
+            if (msgEl && message) {
+                msgEl.innerText = message;
+            }
+            if (grid) grid.innerHTML = '';
+            if (loadMore) loadMore.classList.add('hidden');
+            if (errorBox) errorBox.classList.remove('hidden');
+        }
+
+        function hideErrorState() {
+            const errorBox = document.getElementById('errorState');
+            if (errorBox) errorBox.classList.add('hidden');
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
             applyStoreConfig();
             populateDeliveryZones();
-            renderProducts();
-            hideSplashScreen();
-
-            if (storeConfig.googleSheetUrl && storeConfig.googleSheetUrl.trim() !== "") {
-                fetchPageFromCloud(1, false);
-            }
+            updateCartBadge();
+            showSplashScreen();
+            fetchPageFromCloud(1, false);
         });
+
+        function retryLoadProducts() {
+            allProducts = [];
+            currentPageIndex = 1;
+            hasMoreRemotePages = false;
+            initialPageRendered = false;
+            hideErrorState();
+            showSplashScreen();
+            fetchPageFromCloud(1, false);
+        }
 
         function fetchPageFromCloud(pageNum, appendMode) {
             if (isFetchingPage) return;
@@ -264,59 +285,96 @@
             const btnText = document.getElementById('loadMoreText');
             if (appendMode && btnText) btnText.innerText = 'جاري تحميل المزيد...';
 
-            const baseUrl = storeConfig.googleSheetUrl.trim();
-            const sep = baseUrl.includes('?') ? '&' : '?';
-            const url = `${baseUrl}${sep}action=getData&page=${pageNum}&pageSize=${PAGE_SIZE}&t=${Date.now()}`;
+            const scriptUrl = (storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL || '').trim();
+            if (!scriptUrl) {
+                isFetchingPage = false;
+                if (!appendMode) {
+                    initialPageRendered = false;
+                    hideSplashScreen();
+                    showErrorState('رابط الخادم غير مضبوط في الإعدادات.');
+                }
+                return;
+            }
 
-            fetch(url, { cache: 'no-store' })
-                .then(res => res.json())
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+            const sep = scriptUrl.includes('?') ? '&' : '?';
+            const url = `${scriptUrl}${sep}action=getData&page=${pageNum}&pageSize=${PAGE_SIZE}&t=${Date.now()}`;
+
+            fetch(url, { cache: 'no-store', signal: controller.signal })
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error('استجابة غير ناجحة من الخادم');
+                    }
+                    return res.json();
+                })
                 .then(data => {
-                    if (!data || !data.success) return;
+                    if (!data || !data.success) {
+                        throw new Error((data && data.message) || 'تعذر قراءة البيانات من الخادم');
+                    }
 
                     if (data.config && typeof data.config === 'object') {
-                        storeConfig = { ...storeConfig, ...data.config };
-                        if (!storeConfig.googleSheetUrl) storeConfig.googleSheetUrl = baseUrl;
+                        storeConfig = {
+                            ...storeConfig,
+                            name: data.config.name || storeConfig.name,
+                            whatsapp: data.config.whatsapp || storeConfig.whatsapp,
+                            primaryColor: data.config.primaryColor || storeConfig.primaryColor,
+                            logoUrl: data.config.logoUrl !== undefined ? data.config.logoUrl : storeConfig.logoUrl,
+                            googleSheetUrl: data.config.googleSheetUrl || scriptUrl
+                        };
                         applyStoreConfig();
-                        safeStorage.set('madbouly_config', JSON.stringify({
-                            name: storeConfig.name,
-                            whatsapp: storeConfig.whatsapp,
-                            primaryColor: storeConfig.primaryColor,
-                            googleSheetUrl: storeConfig.googleSheetUrl
-                        }));
                     }
 
-                    if (Array.isArray(data.zones) && data.zones.length > 0) {
+                    if (Array.isArray(data.zones)) {
                         deliveryZones = data.zones;
                         populateDeliveryZones();
-                        safeStorage.set('madbouly_zones', JSON.stringify(deliveryZones));
                     }
 
-                    if (Array.isArray(data.products)) {
-                        const incoming = sanitizeProducts(data.products);
-                        if (appendMode) {
-                            const existingIds = new Set(allProducts.map(item => String(item.id)));
-                            const uniqueNew = incoming.filter(item => !existingIds.has(String(item.id)));
-                            allProducts = allProducts.concat(uniqueNew);
-                            visibleCount = allProducts.length;
-                        } else {
-                            allProducts = incoming;
-                            visibleCount = Math.max(PAGE_SIZE, incoming.length);
-                        }
+                    const incoming = sanitizeProducts(data.products || []);
 
-                        currentPageIndex = data.currentPage || pageNum;
-                        hasMoreRemotePages = Boolean(data.hasMore);
+                    if (appendMode) {
+                        const existingIds = new Set(allProducts.map(item => String(item.id)));
+                        const uniqueNew = incoming.filter(item => !existingIds.has(String(item.id)));
+                        allProducts = allProducts.concat(uniqueNew);
+                        visibleCount = allProducts.length;
+                    } else {
+                        allProducts = incoming;
+                        visibleCount = PAGE_SIZE;
+                    }
 
-                        // حفظ أول 10 منتجات فقط في الكاش لتجنب ثقل التخزين
-                        safeStorage.set('madbouly_products', JSON.stringify(allProducts.slice(0, PAGE_SIZE)));
-                        renderProducts();
+                    currentPageIndex = Number(data.currentPage) || pageNum;
+                    hasMoreRemotePages = Boolean(data.hasMore);
+
+                    hideErrorState();
+                    renderProducts();
+
+                    if (!appendMode) {
+                        initialPageRendered = true;
+                        hideSplashScreen();
                     }
                 })
                 .catch(err => {
-                    console.log("تنبيه المزامنة:", err);
+                    const isTimeout = err && err.name === 'AbortError';
+                    const errMsg = isTimeout
+                        ? 'انتهت مهلة الاتصال بالخادم قبل وصول المنتجات. اضغط إعادة المحاولة.'
+                        : (err && err.message) || 'حدث خطأ أثناء الاتصال بالخادم.';
+
+                    if (!appendMode) {
+                        allProducts = [];
+                        initialPageRendered = false;
+                        hideSplashScreen();
+                        showErrorState(errMsg);
+                    } else if (btnText) {
+                        btnText.innerText = 'إعادة تحميل الصفحة التالية';
+                    }
                 })
                 .finally(() => {
+                    clearTimeout(timeoutId);
                     isFetchingPage = false;
-                    if (btnText) btnText.innerText = 'عرض المزيد من المنتجات';
+                    if (btnText && (!appendMode || allProducts.length > 0)) {
+                        btnText.innerText = 'عرض المزيد من المنتجات';
+                    }
                     updateLoadMoreButton();
                 });
         }
@@ -335,7 +393,14 @@
 
         function updateLoadMoreButton() {
             const container = document.getElementById('loadMoreContainer');
+            const errorBox = document.getElementById('errorState');
             if (!container) return;
+
+            if (errorBox && !errorBox.classList.contains('hidden')) {
+                container.classList.add('hidden');
+                return;
+            }
+
             const totalFiltered = getFilteredProducts().length;
             const hasMoreLocal = visibleCount < totalFiltered;
             if (hasMoreLocal || hasMoreRemotePages) {
@@ -399,11 +464,15 @@
             const htmlChunks = sliceToShow.map(p => {
                 const unitText = p.unit || 'كيلو';
                 const stepVal = unitText === 'كيلو' ? '0.05' : '1';
+                const mediaHtml = p.image
+                    ? `<img src="${p.image}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover">`
+                    : `<div class="w-full h-full flex items-center justify-center text-slate-300 text-3xl"><i class="fa-solid fa-leaf"></i></div>`;
+
                 return `
-                    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between">
+                    <div class="product-card bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between">
                         <div>
                             <div class="h-36 bg-slate-100 overflow-hidden relative">
-                                <img src="${p.image}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=300'">
+                                ${mediaHtml}
                             </div>
                             <div class="p-3">
                                 <div class="flex justify-between items-center">
@@ -479,6 +548,11 @@
             const select = document.getElementById('deliveryZoneSelect');
             if (!select) return;
             select.innerHTML = '';
+            if (!deliveryZones.length) {
+                select.innerHTML = `<option value="">لا توجد مناطق متاحة حالياً</option>`;
+                updateCartTotal();
+                return;
+            }
             deliveryZones.forEach((z, index) => {
                 select.innerHTML += `<option value="${index}">${z.name} (التوصيل: ${z.fee} ج.م)</option>`;
             });
@@ -573,8 +647,9 @@
             msg += `💰 *الإجمالي الكلي:* ${total.toFixed(2)} جنيهاً (شامل الشحن)\n`;
             if (notes) { msg += `📝 *ملاحظة:* ${notes}\n`; }
 
-            if (storeConfig.googleSheetUrl && storeConfig.googleSheetUrl.trim() !== '') {
-                fetch(storeConfig.googleSheetUrl, {
+            const scriptUrl = (storeConfig.googleSheetUrl || DEFAULT_SCRIPT_URL || '').trim();
+            if (scriptUrl) {
+                fetch(scriptUrl, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -601,3 +676,4 @@
     </script>
 </body>
 </html>
+
