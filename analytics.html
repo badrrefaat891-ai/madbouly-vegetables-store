@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>أرقام الزوار - متجر مدبولي</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>body{font-family:'Cairo',sans-serif}</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+<div class="max-w-2xl mx-auto p-4">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-xl font-black">📊 أرقام زوار متجر مدبولي</h1>
+    <a href="admin.html" class="text-sm text-green-700 font-bold">رجوع للوحة التحكم</a>
+  </div>
+  <div class="bg-white rounded-2xl border p-3 mb-4">
+    <div class="flex flex-wrap gap-2 mb-2" id="presets">
+      <button data-p="all" class="px-3 py-1.5 rounded-xl border text-sm font-bold">من أول يوم</button>
+      <button data-p="today" class="px-3 py-1.5 rounded-xl border text-sm font-bold">النهاردة</button>
+      <button data-p="7" class="px-3 py-1.5 rounded-xl border text-sm font-bold">آخر 7 أيام</button>
+      <button data-p="30" class="px-3 py-1.5 rounded-xl border text-sm font-bold">آخر 30 يوم</button>
+    </div>
+    <div class="flex flex-wrap items-end gap-2">
+      <label class="text-sm font-semibold">من تاريخ<br><input type="date" id="fromD" class="border rounded-lg px-2 py-1"></label>
+      <label class="text-sm font-semibold">إلى تاريخ<br><input type="date" id="toD" class="border rounded-lg px-2 py-1"></label>
+      <button id="applyBtn" class="bg-green-600 text-white font-bold px-4 py-1.5 rounded-xl">عرض</button>
+    </div>
+    <div id="range" class="text-xs text-slate-500 mt-2"></div>
+  </div>
+  <div id="status" class="text-center text-slate-500 py-6">جاري التحميل...</div>
+  <div id="out" class="hidden space-y-4"></div>
+</div>
+<script>
+(function(){
+  var session=null; try{session=JSON.parse(localStorage.getItem('madbouly_session')||'null');}catch(e){}
+  if(!session||session.role!=='admin'){ location.href='login.html'; return; }
+  var base=(window.APP_CONFIG&&window.APP_CONFIG.scriptUrl)||'';
+  var $=function(i){return document.getElementById(i)};
+  function iso(d){var m=d.getMonth()+1,day=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(day<10?'0':'')+day}
+  function fmtT(s){s=Math.round(s);var m=Math.floor(s/60);return m?m+' دقيقة و '+(s%60)+' ثانية':s+' ثانية'}
+  function pct(a,b){return b?Math.round(a*100/b)+'٪':'0٪'}
+  function row(l,v,sub){return '<div class="flex items-center justify-between py-2 border-b last:border-0"><div><div class="font-semibold">'+l+'</div>'+(sub?'<div class="text-xs text-slate-500">'+sub+'</div>':'')+'</div><div class="text-xl font-black text-green-700">'+v+'</div></div>'}
+  function card(t,body){return '<div class="bg-white rounded-2xl border p-3"><h2 class="font-black mb-1">'+t+'</h2>'+body+'</div>'}
+  function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+  function topList(a){if(!a||!a.length)return '<div class="text-sm text-slate-500 py-2">لسه مفيش بيانات</div>';return a.map(function(x,i){return row((i+1)+'. '+esc(x.name||x.id),x.count)}).join('')}
+  function render(s){
+    var o='';
+    o+=card('الزوار',row('عدد الزوار (أشخاص مختلفين)',s.visitors)+row('عدد الزيارات',s.sessions));
+    o+=card('من دخل ومن مدخلش',
+      row('وقفوا عند شاشة التحميل وخرجوا',s.bouncedAtLoading,pct(s.bouncedAtLoading,s.sessions)+' من الزيارات')+
+      row('دخلوا الموقع فعلاً',s.entered,pct(s.entered,s.sessions)+' من الزيارات')+
+      row('متوسط الوقت في الموقع',fmtT(s.avgTimeSec)));
+    o+=card('وصلوا لحد فين (من اللي دخلوا)',
+      row('شافوا منتجات',s.sessionsViewedProducts,pct(s.sessionsViewedProducts,s.entered))+
+      row('أضافوا منتج للسلة',s.sessionsAddedToCart,pct(s.sessionsAddedToCart,s.entered))+
+      row('فتحوا السلة',s.sessionsOpenedCart,pct(s.sessionsOpenedCart,s.entered))+
+      row('داسوا إتمام الطلب',s.sessionsCheckoutClick,pct(s.sessionsCheckoutClick,s.entered))+
+      row('اشتروا (أوردر اتبعت)',s.sessionsPurchased,pct(s.sessionsPurchased,s.entered))+
+      row('دخلوا وخرجوا من غير شراء',s.enteredNoPurchase,pct(s.enteredNoPurchase,s.entered)));
+    o+=card('أرقام تانية',
+      row('مرات فتح السلة',s.cartOpens)+
+      row('ضغطات زرار الواتساب العائم',s.whatsappClicks)+
+      row('عدد الأوردرات',s.purchases)+
+      row('إجمالي قيمة الأوردرات (ج.م)',s.revenue)+
+      row('مرات مشاهدة المنتجات',s.productViews));
+    o+=card('أكتر منتجات اتشافت',topList(s.topViewed));
+    o+=card('أكتر منتجات اتضافت للسلة',topList(s.topAdded));
+    $('out').innerHTML=o; $('out').classList.remove('hidden'); $('status').classList.add('hidden');
+    $('range').textContent=s.firstDay?('البيانات من '+s.firstDay+' إلى '+s.lastDay):'مفيش بيانات في الفترة دي';
+  }
+  async function load(from,to){
+    $('status').classList.remove('hidden'); $('status').textContent='جاري التحميل...'; $('out').classList.add('hidden');
+    try{
+      var q='action=getAnalytics&from='+(from||'')+'&to='+(to||'')+'&username='+encodeURIComponent(session.username)+'&password='+encodeURIComponent(session.password)+'&t='+Date.now();
+      var r=await fetch(base+(base.indexOf('?')>-1?'&':'?')+q,{cache:'no-store'}); var d=await r.json();
+      if(!d||!d.success){ $('status').textContent='مقدرتش أجيب الأرقام: '+((d&&d.message)||'خطأ'); return; }
+      render(d.summary);
+    }catch(e){ $('status').textContent='حصلت مشكلة في الاتصال، جرب تاني'; }
+  }
+  document.querySelectorAll('#presets button').forEach(function(b){b.onclick=function(){
+    var p=b.getAttribute('data-p'),t=new Date(),f='',to='';
+    if(p==='today'){f=to=iso(t)} else if(p!=='all'){var d=new Date();d.setDate(d.getDate()-(+p-1));f=iso(d);to=iso(t)}
+    $('fromD').value=f;$('toD').value=to;load(f,to);}});
+  $('applyBtn').onclick=function(){load($('fromD').value,$('toD').value)};
+  load('','');
+})();
+</script>
+</body>
+</html>
